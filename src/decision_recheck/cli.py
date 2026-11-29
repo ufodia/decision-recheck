@@ -8,6 +8,7 @@ from . import __version__
 from .demo import build_demo,example_brief
 from .engine import run_case
 from .models import BriefError
+from .preflight import check_brief
 from .render import render_report
 from .storage import load_bundle,write_json
 from .validate import validate_bundle
@@ -20,6 +21,8 @@ def parser():
     demo.add_argument("--output",type=Path,required=True)
     init=commands.add_parser("init",help="Write an editable fictional brief.")
     init.add_argument("--output",type=Path,default=Path("brief.json"))
+    preflight=commands.add_parser("check-brief",help="Check brief mappings and declared permissions offline.")
+    preflight.add_argument("--brief",type=Path,required=True)
     for command in ("run","recheck"):
         runner=commands.add_parser(command)
         runner.add_argument("--brief",type=Path,required=True)
@@ -46,6 +49,10 @@ def main(argv=None):
         elif args.command=="demo":
             summary=build_demo(args.output)
             print(json.dumps({"status":"complete","fictional":True,"snapshots":len(summary["snapshots"]),"output":str(args.output)}))
+        elif args.command=="check-brief":
+            errors,warnings=check_brief(args.brief)
+            print(json.dumps({"valid":not errors,"errors":errors,"warnings":warnings},indent=2))
+            return 1 if errors else 0
         elif args.command in ("run","recheck"):
             bundle=run_case(args.brief,args.output,baseline=getattr(args,"baseline",None),live_model=args.live_model)
             print(json.dumps({"status":bundle["status"],"freshness":bundle["freshness"]["state"],"output":str(args.output),"warnings":bundle["warnings"]}))

@@ -16,6 +16,7 @@ With the skill installed in a separate case workspace, point uv at the runner ch
 | --- | --- |
 | `demo --output DIR` | Generate A/B/C/footer fictional cases, reports, and a summary. |
 | `init --output FILE` | Write an editable fictional example brief. |
+| `check-brief --brief FILE` | Check explicit field mappings, declared URL/action scope, and assertion coverage offline. |
 | `run --brief FILE --output DIR` | Capture a scoped review with optional `--live-model` proposals. |
 | `recheck --baseline DIR --brief FILE --output DIR` | Recheck a validated prior bundle against the supplied current brief. |
 | `report --bundle DIR --view owner --output FILE` | Produce a historical view of a validated bundle. Keep the output inside that bundle directory so artifact links remain valid. |
@@ -43,7 +44,10 @@ Permissions default to read-only public requests. Explicit test-network access i
 2. Replace each relevant inline source with a permitted `url`. A source accepts **one** of `inline` or `url`, never both. Add the exact source and task hostnames to `permissions.allowed_hosts`.
 3. Update source `fields` and the requirements and claims that refer to them. JSON sources use dotted paths such as `features.csv_export`; HTML sources use selectors that identify exactly one non-empty element.
 4. Replace the built-in `method: "fixture"` tasks with explicit `method: "browser"` recipes for your application, or remove them and their `task_id` references for a document-only review. A fixture result is synthetic even when another source uses a real URL.
-5. Install or explicitly select a browser if the brief uses HTML sources or browser tasks. Run a new baseline, validate its complete bundle, inspect each report, and only then run a recheck into a different directory.
+5. Run `uv run decision-recheck check-brief --brief brief.json`. Fix errors and read warnings before capture. An error such as `requirements[0].field` points to the named field in the first requirement. Match it to the exposed name in the source's `fields` object, rather than the source-side JSON path or CSS selector.
+6. Install or explicitly select a browser if the brief uses HTML sources or browser tasks. For an authorized browser recipe, inspect the intended rendered state and verify that the selector targets the expected element before saving the step. Run a new baseline, validate the bundle, and inspect each report.
+
+`check-brief` exits 1 for a readable brief with schema, explicit mapping, or declared permission errors. Exit 0 means those checks passed. Read `warnings` for limited coverage, such as a browser task with no text assertion. The command does not fetch sources, resolve hosts, launch a browser, call a model, or write a bundle. A live selector or claim still needs the corresponding scoped capture. Use `validate --bundle` after capture to check its artifacts and references.
 
 For example, this is the shape of a **read-only browser task**. Replace the reserved example URL, selector and expected text with your own permitted test page. It checks visible text, not whether an export actually completed:
 

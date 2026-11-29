@@ -3,9 +3,13 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import socket
 import subprocess
 import sys
 import pytest
+
+from decision_recheck.cli import main
+from decision_recheck.demo import example_brief
 
 
 def cli(*args: str, cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
@@ -16,7 +20,7 @@ def cli(*args: str, cwd: Path | None = None) -> subprocess.CompletedProcess[str]
 def test_cli_help_exposes_actual_workflows():
     result = cli("--help")
     assert result.returncode == 0, result.stderr
-    for command in ("demo", "init", "run", "recheck", "report", "validate"):
+    for command in ("demo", "init", "check-brief", "run", "recheck", "report", "validate"):
         assert command in result.stdout
 
 
@@ -65,3 +69,65 @@ def test_init_produces_parseable_brief(tmp_path):
     assert isinstance(data, dict)
     assert data.get("sources")
     assert data.get("requirements")
+
+    checked = cli("check-brief", "--brief", brief)
+    assert checked.returncode == 0, checked.stderr
+    assert json.loads(checked.stdout) == {"valid": True, "errors": [], "warnings": []}
+
+
+def test_check_brief_identifies_configuration_errors_before_capture(tmp_path):
+    brief = example_brief()
+    brief["requirements"][0]["field"] = "invoice_prcie"
+    brief["claims"][0]["actual_field"] = "entitlement_typo"
+    brief["tasks"][0] = {
+        "id": "check-help", "url": "https://unapproved.example.test/help/export",
+        "steps": [{"action": "assert_text", "selector": "main h1", "value": "Export guidance"}],
+    }
+    brief["permissions"]["allowed_actions"] = ["read"]
+    path = tmp_path / "case.json"
+    before = json.dumps(brief).encode()
+    path.write_bytes(before)
+
+    checked = cli("check-brief", "--brief", "case.json", cwd=tmp_path)
+
+    assert checked.returncode == 1, checked.stderr
+    result = json.loads(checked.stdout)
+    assert result["valid"] is False
+    assert {error.partition(":")[0] for error in result["errors"]} == {
+        "requirements[0].field", "claims[0].actual_field", "tasks[0].url", "tasks[0].steps[0].action",
+    }
+    assert path.read_bytes() == before
+    assert list(tmp_path.iterdir()) == [path]
+
+
+def test_check_brief_does_not_capture_or_resolve_dns(tmp_path, monkeypatch, capsys):
+    def unexpected(*args, **kwargs):
+        pytest.fail("Offline brief checking must not resolve DNS or start capture.")
+
+    monkeypatch.setattr(socket, "getaddrinfo", unexpected)
+    monkeypatch.setattr("decision_recheck.cli.run_case", unexpected)
+    brief = {
+        "sources": [{"id": "help", "url": "https://approved.example.test/help", "format": "html"}],
+        "tasks": [{"id": "read-help", "url": "https://approved.example.test/help", "steps": [{"action": "read"}]}],
+        "permissions": {"allowed_hosts": ["approved.example.test"]},
+    }
+    path = tmp_path / "case.json"
+    path.write_text(json.dumps(brief), encoding="utf-8")
+
+    assert main(["check-brief", "--brief", str(path)]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["valid"] is True
+    assert result["errors"] == []
+    assert result["warnings"] == ["tasks[0].steps: No text assertion was declared. This task cannot establish a pass."]
+
+
+def test_check_brief_reports_malformed_json(tmp_path):
+    brief = tmp_path / "broken.json"
+    brief.write_text('{"sources":', encoding="utf-8")
+
+    checked = cli("check-brief", "--brief", brief)
+
+    assert checked.returncode == 1
+    report = json.loads(checked.stdout)
+    assert report["valid"] is False
+    assert "line 1" in report["errors"][0]
