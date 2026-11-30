@@ -2,7 +2,8 @@
 
 // This viewer never executes bundle content. All imported text is rendered with
 // textContent; local artifact verification remains the CLI's responsibility.
-const state = { catalog: null, loading: false, snapshot: 'A', audience: 'owner', imported: null, bundle: null };
+const state = { catalog: null, loading: false, snapshot: 'A', audience: 'owner', imported: null, bundle: null, evidence: null };
+let importRequest = 0;
 const roleNames = { owner: 'Product owner', buyer: 'Buyer / user', marketing: 'Marketing / support' };
 const roleQuestions = {
   owner: 'What needs a product or documentation review?',
@@ -102,13 +103,14 @@ function appendEvidenceLinks(container, ids, lookup) {
     return;
   }
   for (const id of [...new Set(ids)].slice(0, 15)) {
-    const target = lookup.get(id);
-    if (target) {
+    const summary = lookup.get(id);
+    if (summary) {
       const link = element('a', '', `${id} ↗`);
-      link.href = `#${target}`;
-      link.addEventListener('click', () => {
-        const detail = byId(target);
-        if (detail && detail.tagName === 'DETAILS') detail.open = true;
+      link.href = `#${summary.id}`;
+      link.addEventListener('click', (event) => {
+        if (event.button || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        summary.parentElement.open = true;
+        summary.focus({ preventScroll: true });
       });
       container.append(link);
     } else {
@@ -131,12 +133,17 @@ function renderEvidence(bundle) {
   for (const [index, entry] of records.entries()) {
     const { kind, record } = entry;
     const id = `evidence-record-${index}`;
-    lookup.set(record.id, id);
-    if (record.artifact_id) lookup.set(record.artifact_id, id);
+    const task = bundle.tasks.find(item => Array.isArray(item.evidence_ids) && item.evidence_ids.includes(record.id));
     const details = element('details', 'evidence-item');
     details.id = id;
     const summary = element('summary');
-    summary.append(element('span', '', kind === 'source' ? tokenText(record.kind) : 'Task / local artifact'));
+    summary.id = `${id}-summary`;
+    const summaryLabel = kind === 'source'
+      ? tokenText(record.kind)
+      : safeText(task?.title).trim() || record.id;
+    summary.append(element('span', '', summaryLabel));
+    lookup.set(record.id, summary);
+    if (record.artifact_id) lookup.set(record.artifact_id, summary);
     details.append(summary, element('h4', '', record.id));
     const sourceArtifact = kind === 'source' ? artifacts.get(record.artifact_id) : record;
     if (kind === 'source') {
@@ -153,9 +160,8 @@ function renderEvidence(bundle) {
       }
       details.append(element('div', 'evidence-meta', `${tokenText(record.status)} · ${displayTime(record.checked_at)}`));
     }
-    const task = bundle.tasks.find(item => Array.isArray(item.evidence_ids) && item.evidence_ids.includes(record.id));
     if (task) {
-      lookup.set(task.id, id);
+      lookup.set(task.id, summary);
       details.append(element('p', '', `${safeText(task.title)} — ${safeText(task.summary)}`));
       details.append(element('div', 'evidence-meta', `Task execution: ${tokenText(task.execution)}`));
     }
@@ -213,7 +219,7 @@ function renderReport(bundle, lookup) {
     const changed = bundle.changes.filter(change => isObject(change) && change.kind === 'changed').length;
     changeBox.append(element('summary', '', `Recorded recheck · ${changed} changed dependency record${changed === 1 ? '' : 's'}`));
     changeBox.append(element('p', 'change-explanation', 'Expand the source and task dependency trail below. An unchanged record can reuse scoped fixture evidence; live browser tasks still rerun.'));
-    for (const change of bundle.changes.slice(0, 8)) {
+    for (const change of bundle.changes) {
       if (!isObject(change)) continue;
       const row = element('p');
       row.append(document.createTextNode(`${safeText(change.source_id, 'Source')}: ${tokenText(change.kind)}`));
@@ -260,9 +266,11 @@ function render() {
   const snapshot = state.catalog && state.catalog.snapshots.find(item => item.id === state.snapshot);
   const bundle = state.imported || snapshot?.bundle;
   if (!bundle) return;
-  state.bundle = bundle;
-  const lookup = renderEvidence(bundle);
-  renderReport(bundle, lookup);
+  if (state.bundle !== bundle) {
+    state.bundle = bundle;
+    state.evidence = renderEvidence(bundle);
+  }
+  renderReport(bundle, state.evidence);
   byId('run-status').textContent = `${tokenText(bundle.status)} run`;
   byId('run-status').classList.toggle('warning', bundle.status !== 'complete');
   byId('case-scope').textContent = [bundle.scope.plan, bundle.scope.currency, bundle.scope.billing_period].filter(value => typeof value === 'string').join(' · ') || 'Scope not recorded';
@@ -287,20 +295,33 @@ function render() {
   }
 }
 
+function markSnapshot(id, focus) {
+  for (const button of document.querySelectorAll('[data-snapshot]')) {
+    const selected = button.dataset.snapshot === id;
+    button.setAttribute('aria-selected', String(selected && !state.imported && Boolean(state.catalog)));
+    button.tabIndex = selected ? 0 : -1;
+    if (selected && focus) button.focus();
+  }
+}
+
 function chooseSnapshot(id, focus = false) {
-  if (!state.catalog) {
+  if (!state.catalog && state.imported) {
+    markSnapshot(id, focus);
     byId('demo-feedback').textContent = state.loading
       ? 'The recorded example is still loading. Your local preview stays open.'
       : 'The recorded example is unavailable. Retry loading it to switch snapshots; your local preview stays open.';
     return;
   }
+  importRequest += 1;
   state.snapshot = id;
   state.imported = null;
-  for (const button of document.querySelectorAll('[data-snapshot]')) {
-    const selected = button.dataset.snapshot === id;
-    button.setAttribute('aria-selected', String(selected));
-    button.tabIndex = selected ? 0 : -1;
-    if (selected && focus) button.focus();
+  markSnapshot(id, focus);
+  byId('import-feedback').textContent = '';
+  if (!state.catalog) {
+    byId('demo-feedback').textContent = state.loading
+      ? 'Loading the recorded example. Your selected snapshot will open when it is ready.'
+      : 'Retry loading the example to open your selected snapshot.';
+    return;
   }
   byId('demo-feedback').textContent = '';
   render();
@@ -338,11 +359,7 @@ function wireTabs(selector, choose, field) {
 
 wireTabs('[data-snapshot]', chooseSnapshot, 'snapshot');
 wireTabs('[data-role]', chooseAudience, 'role');
-byId('explore-changed-offer').addEventListener('click', () => {
-  // Remember the intended example even if the initial catalog request is pending.
-  if (state.catalog) chooseSnapshot('B');
-  else state.snapshot = 'B';
-});
+byId('explore-changed-offer').addEventListener('click', () => chooseSnapshot('B'));
 byId('retry-fixture').addEventListener('click', loadDemo);
 byId('download-bundle').addEventListener('click', () => {
   if (!state.bundle) return;
@@ -359,23 +376,30 @@ byId('download-bundle').addEventListener('click', () => {
 byId('bundle-file').addEventListener('change', async (event) => {
   const file = event.target.files[0];
   if (!file) return;
+  event.target.value = '';
+  const request = ++importRequest;
+  const feedback = byId('import-feedback');
+  feedback.textContent = 'Opening your bundle…';
   try {
     if (file.size > 2 * 1024 * 1024) throw new Error('Choose a bundle JSON smaller than 2 MB.');
-    state.imported = validateBundle(JSON.parse(await file.text()));
-    for (const button of document.querySelectorAll('[data-snapshot]')) button.setAttribute('aria-selected', 'false');
+    const text = await file.text();
+    if (request !== importRequest) return;
+    state.imported = validateBundle(JSON.parse(text));
+    markSnapshot(state.snapshot, false);
     render();
-    byId('demo-feedback').textContent = 'Opened locally. This is a metadata preview; no artifact integrity or live-source verification has run in this browser. Choose a snapshot tab to return to the fictional example.';
+    feedback.textContent = 'Opened locally. This is a metadata preview; no artifact integrity or live-source verification has run in this browser. Choose a snapshot tab to return to the fictional example.';
   } catch (error) {
-    byId('demo-feedback').textContent = `Could not open that bundle. ${error.message}`;
+    if (request === importRequest) feedback.textContent = `Could not open that bundle. ${error.message}`;
   }
-  event.target.value = '';
 });
 
 async function loadDemo() {
   if (state.loading) return;
   state.loading = true;
-  byId('retry-fixture').disabled = true;
-  byId('retry-fixture').textContent = 'Loading example…';
+  const retry = byId('retry-fixture');
+  retry.setAttribute('aria-disabled', 'true');
+  retry.textContent = 'Loading example…';
+  byId('demo-feedback').textContent = 'Loading the recorded example…';
   byId('snapshot-panel').setAttribute('aria-busy', String(!state.imported));
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 15000);
@@ -385,24 +409,26 @@ async function loadDemo() {
     const text = await response.text();
     if (text.length > 2 * 1024 * 1024) throw new Error('The fixture catalog exceeds the viewer limit.');
     state.catalog = validateCatalog(JSON.parse(text));
-    byId('retry-fixture').hidden = true;
-    if (state.imported) render();
-    else chooseSnapshot(state.snapshot);
+    const restoreFocus = document.activeElement === retry;
+    retry.hidden = true;
+    markSnapshot(state.snapshot, restoreFocus);
+    byId('demo-feedback').textContent = restoreFocus ? 'The recorded example is ready.' : '';
+    render();
   } catch (error) {
     if (!state.imported) {
       byId('run-status').textContent = 'Fixture unavailable';
       byId('run-status').classList.add('warning');
-      byId('report-content').replaceChildren(element('p', 'loading-text', 'The recorded example could not load. Retry below, open a local bundle JSON, or run the example from the repository.'));
+      byId('report-content').replaceChildren(element('p', 'loading-text', 'The recorded example could not load. Use the retry button, open a local bundle JSON, or run the example from the repository.'));
       byId('open-report').hidden = true;
     }
     const reason = error.name === 'AbortError' ? 'The request timed out.' : error.message;
     byId('demo-feedback').textContent = `Could not load the example. ${reason} ${state.imported ? 'Your imported preview remains available.' : 'You can still open your own bundle.'}`;
-    byId('retry-fixture').hidden = false;
+    retry.hidden = false;
   } finally {
     clearTimeout(timeout);
     state.loading = false;
-    byId('retry-fixture').disabled = false;
-    byId('retry-fixture').textContent = 'Retry loading example';
+    retry.removeAttribute('aria-disabled');
+    retry.textContent = 'Retry loading example';
     byId('snapshot-panel').setAttribute('aria-busy', 'false');
   }
 }

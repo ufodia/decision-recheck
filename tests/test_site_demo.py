@@ -75,10 +75,15 @@ def test_demo_tabs_support_keyboard_and_evidence_expansion(demo_page):
     page.locator('[data-role="owner"]').focus()
     page.keyboard.press("ArrowRight")
     expect(page.locator('[data-role="buyer"]')).to_be_focused()
-    link = page.locator(".finding-evidence a").first
+    link = page.get_by_role("link", name="task-capture-attempt-export").first
     target = link.get_attribute("href")
-    link.click()
-    expect(page.locator(target)).to_have_attribute("open", "")
+    link.focus()
+    page.keyboard.press("Enter")
+    evidence = page.locator(target).locator("xpath=ancestor-or-self::details")
+    expect(evidence).to_have_attribute("open", "")
+    expect(evidence.locator("summary")).to_be_focused()
+    page.locator('[data-role="marketing"]').click()
+    expect(evidence).to_have_attribute("open", "")
 
 
 def test_demo_json_download_is_the_selected_generated_bundle(demo_page, tmp_path):
@@ -111,7 +116,7 @@ def test_local_metadata_import_renders_untrusted_text_without_execution(demo_pag
     requests = []
     page.on("request", lambda request: requests.append(request.url))
     page.locator("#bundle-file").set_input_files({"name": "synthetic-untrusted.json", "mimeType": "application/json", "buffer": json.dumps(bundle).encode()})
-    expect(page.locator("#demo-feedback")).to_contain_text("metadata preview")
+    expect(page.locator(".case-sidebar #import-feedback")).to_contain_text("metadata preview")
     expect(page.locator("#case-title")).to_have_text(payload)
     page.locator('[data-role="buyer"]').click()
     expect(page.locator("#report-content")).to_contain_text(payload)
@@ -126,12 +131,15 @@ def test_local_metadata_import_renders_untrusted_text_without_execution(demo_pag
 
 def test_invalid_and_oversized_import_preserve_working_fixture(demo_page):
     page, _, _ = demo_page
+    feedback = page.locator(".case-sidebar #import-feedback")
     page.locator("#bundle-file").set_input_files({"name": "broken.json", "mimeType": "application/json", "buffer": b'{"schema_version":'})
-    expect(page.locator("#demo-feedback")).to_contain_text("Could not open")
+    expect(feedback).to_be_visible()
+    expect(feedback).to_contain_text("Could not open")
+    expect(page.locator("#demo-feedback")).not_to_contain_text("Could not open")
     page.locator('[data-snapshot="B"]').click()
     expect(page.locator("#report-content .finding").first).to_be_visible()
     page.locator("#bundle-file").set_input_files({"name": "oversized.json", "mimeType": "application/json", "buffer": b"x" * (2 * 1024 * 1024 + 1)})
-    expect(page.locator("#demo-feedback")).to_contain_text("smaller than 2 MB")
+    expect(feedback).to_contain_text("smaller than 2 MB")
     page.locator('[data-role="buyer"]').click()
     expect(page.locator("#report-content")).to_contain_text("fails")
 
@@ -153,13 +161,17 @@ def unloaded_demo_page():
         assert errors == [], errors
 
 
+def _select_bundle(page, bundle, name="local-review.json"):
+    page.locator("#bundle-file").set_input_files({
+        "name": name, "mimeType": "application/json",
+        "buffer": json.dumps(bundle).encode(),
+    })
+
+
 def _import_example(page, catalog):
     bundle = deepcopy(catalog["snapshots"][0]["bundle"])
     bundle["title"] = "My retained local review"
-    page.locator("#bundle-file").set_input_files({
-        "name": "local-review.json", "mimeType": "application/json",
-        "buffer": json.dumps(bundle).encode(),
-    })
+    _select_bundle(page, bundle)
     expect(page.locator("#case-title")).to_have_text("My retained local review")
     return bundle
 
@@ -213,3 +225,103 @@ def test_changed_offer_cta_remembers_selection_while_loading(unloaded_demo_page)
     expect(page.locator('[data-snapshot="B"]')).to_have_attribute("aria-selected", "true")
     expect(page.locator("#open-report")).to_have_attribute("href", "/data/B/report-owner.html")
     expect(page.locator("#report-content")).to_contain_text("fails")
+
+
+def test_pending_catalog_uses_last_selected_snapshot_and_audience(unloaded_demo_page):
+    page, base_url, catalog = unloaded_demo_page
+    pending = []
+    page.route("**/data/demo.json", lambda route: pending.append(route))
+    page.goto(base_url, wait_until="domcontentloaded")
+    page.locator('[data-snapshot="B"]').click()
+    page.locator('[data-snapshot="C"]').click()
+    page.locator('[data-role="marketing"]').click()
+    expect(page.locator("#demo-feedback")).not_to_contain_text("local preview")
+    assert len(pending) == 1
+    pending[0].fulfill(status=200, content_type="application/json", body=json.dumps(catalog))
+    expect(page.locator('[data-snapshot="C"]')).to_have_attribute("aria-selected", "true")
+    expect(page.locator("#open-report")).to_have_attribute("href", "/data/C/report-marketing.html")
+
+
+def test_retry_keeps_focus_on_failure_and_recovers_queued_snapshot(unloaded_demo_page):
+    page, base_url, catalog = unloaded_demo_page
+    statuses = iter([503, 503, 200])
+
+    def respond(route):
+        status = next(statuses)
+        route.fulfill(status=status, content_type="application/json", body=json.dumps(catalog) if status == 200 else "{}")
+
+    page.route("**/data/demo.json", respond)
+    page.goto(base_url)
+    retry = page.locator("#retry-fixture")
+    expect(retry).to_be_visible()
+    snapshot = page.locator('[data-snapshot="B"]')
+    snapshot.click()
+    expect(page.locator("#demo-feedback")).not_to_contain_text("local preview")
+
+    with page.expect_response(lambda response: response.url.endswith("/data/demo.json") and response.status == 503):
+        retry.click()
+    expect(retry).to_be_enabled()
+    expect(retry).to_be_focused()
+    retry.click()
+    expect(retry).to_be_hidden()
+    expect(snapshot).to_have_attribute("aria-selected", "true")
+    expect(snapshot).to_be_focused()
+
+
+@pytest.mark.parametrize("newer_intent", ["import", "snapshot"])
+def test_late_file_read_cannot_replace_a_newer_choice(unloaded_demo_page, newer_intent):
+    page, base_url, catalog = unloaded_demo_page
+    page.add_init_script("""
+        const readText = File.prototype.text;
+        File.prototype.text = function () {
+            if (this.name !== 'slow-review.json') return readText.call(this);
+            return new Promise((resolve, reject) => {
+                window.releaseReviewFile = async () => {
+                    try { resolve(await readText.call(this)); }
+                    catch (error) { reject(error); }
+                };
+            });
+        };
+    """)
+    page.goto(base_url, wait_until="domcontentloaded")
+    expect(page.locator("#download-bundle")).to_be_enabled()
+    old = deepcopy(catalog["snapshots"][0]["bundle"])
+    old["title"] = "Earlier local file"
+    _select_bundle(page, old, "slow-review.json")
+    page.wait_for_function("typeof window.releaseReviewFile === 'function'")
+
+    if newer_intent == "import":
+        current = _import_example(page, catalog)
+        expected_name = "decision-recheck-imported.json"
+    else:
+        page.locator('[data-snapshot="C"]').click()
+        expect(page.locator('[data-snapshot="C"]')).to_have_attribute("aria-selected", "true")
+        current = next(item["bundle"] for item in catalog["snapshots"] if item["id"] == "C")
+        expected_name = "decision-recheck-C.json"
+
+    page.evaluate("async () => { await window.releaseReviewFile(); await new Promise(requestAnimationFrame); }")
+    with page.expect_download() as saved:
+        page.locator("#download-bundle").click()
+    download = saved.value
+    assert download.suggested_filename == expected_name
+    with open(download.path(), encoding="utf-8") as stream:
+        assert json.load(stream) == current
+
+
+def test_recheck_that_changed_ninth_dependency_displays_the_task(unloaded_demo_page):
+    page, base_url, catalog = unloaded_demo_page
+    page.goto(base_url)
+    bundle = deepcopy(catalog["snapshots"][2]["bundle"])
+    unchanged = [{"source_id": f"source-{index}", "kind": "unchanged", "affected_ids": []} for index in range(1, 9)]
+    bundle["changes"] = [
+        *unchanged,
+        {"source_id": "attempt:export", "kind": "changed", "affected_ids": ["decision-owner-alignment"]},
+    ]
+    _select_bundle(page, bundle)
+    change_note = page.locator(".change-note")
+    summary = change_note.locator("summary")
+    expect(summary).to_contain_text("1 changed dependency record")
+    summary.click()
+    expect(change_note).to_contain_text("attempt:export")
+    for entry in unchanged:
+        expect(change_note).to_contain_text(entry["source_id"])
