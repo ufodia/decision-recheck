@@ -131,3 +131,35 @@ def test_check_brief_reports_malformed_json(tmp_path):
     report = json.loads(checked.stdout)
     assert report["valid"] is False
     assert "line 1" in report["errors"][0]
+
+
+@pytest.mark.parametrize("duplicate_key", ['"label"', r'"\u006cabel"'])
+def test_check_brief_rejects_duplicate_nested_json_keys(tmp_path, duplicate_key):
+    brief = tmp_path / "brief.json"
+    brief.write_text(
+        '{"sources":[{"id":"offer","inline":{"available":true}}],'
+        '"requirements":[{"id":"availability","source_id":"offer",'
+        '"field":"available","expected":true,"label":"Availability",'
+        f'{duplicate_key}:"Alternate label"'
+        '}]}',
+        encoding="utf-8",
+    )
+
+    checked = cli("check-brief", "--brief", brief)
+
+    assert checked.returncode == 1, checked.stdout
+    assert json.loads(checked.stdout) == {
+        "valid": False,
+        "errors": ["Duplicate JSON object key 'label' in brief. Each object key must appear once."],
+        "warnings": [],
+    }
+
+
+def test_check_brief_accepts_utf8_bom_and_same_key_in_distinct_objects(tmp_path):
+    brief = tmp_path / "brief.json"
+    brief.write_text(json.dumps(example_brief()), encoding="utf-8-sig")
+
+    checked = cli("check-brief", "--brief", brief)
+
+    assert checked.returncode == 0, checked.stderr
+    assert json.loads(checked.stdout) == {"valid": True, "errors": [], "warnings": []}

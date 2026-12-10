@@ -21,6 +21,8 @@ For browser checks, inspect the authorized page in the intended rendered state b
 
 Run `decision-recheck check-brief --brief brief.json` against the exact file intended for capture. Fix known mapping and permission errors and read the coverage warnings. This check reads only the brief. Page availability, selectors, and task outcomes remain unverified until collection.
 
+Use each key only once per object in a JSON brief. The runner rejects repeated keys before checking field mappings, including keys that decode from different escape spellings. This file-brief check draws on a CI check for tracked JSON files in Corey Haines's MIT-licensed Marketing Skills repository. [Pinned change](https://github.com/coreyhaines31/marketingskills/commit/0f97658bbadcb96a48346145bfc2a4f5c2419d60)
+
 ## Run and inspect
 
 Execute `decision-recheck run --brief brief.json --output runs/baseline` in a new or empty output directory. The default run makes no model calls. Use `--live-model` only when provider use and sending scoped evidence are authorized. Read `docs/model-and-privacy.md` for the inputs sent and how to configure the provider. Stop the affected work at authentication, CAPTCHA, unauthorized actions, or exhausted limits and retain the partial result.

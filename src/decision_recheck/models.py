@@ -13,8 +13,24 @@ DEFAULT_LIMITS = {"max_browser_actions":36,"max_model_calls":40,"max_tokens":120
 class BriefError(ValueError):
     pass
 
+
+def _unique_brief_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    fields: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in fields:
+            raise BriefError(f"Duplicate JSON object key {key!r} in brief. Each object key must appear once.")
+        fields[key] = value
+    return fields
+
+
 def load_brief(value: dict | str | Path) -> dict:
-    brief = copy.deepcopy(value) if isinstance(value, dict) else json.loads(Path(value).read_text(encoding="utf-8-sig"))
+    if isinstance(value, dict):
+        brief = copy.deepcopy(value)
+    else:
+        brief = json.loads(
+            Path(value).read_text(encoding="utf-8-sig"),
+            object_pairs_hook=_unique_brief_object,
+        )
     if not isinstance(brief, dict):
         raise BriefError("The brief must be a JSON object.")
     if brief.get("schema_version", SCHEMA_VERSION) != SCHEMA_VERSION:
