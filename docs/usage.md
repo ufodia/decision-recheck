@@ -36,6 +36,12 @@ Start with the generated brief or `examples/brief.example.json`. The top-level r
 
 Permissions default to read-only public requests. Explicit test-network access is needed for loopback/private fixtures. Interactive actions need a designated synthetic test environment and an explicit allowance. The operator is responsible for permission to inspect the target.
 
+### Check both sides of a claim
+
+For example, mapping both `advertised` and `entitlement` to `features.csv_export` in one source compares the statement with itself. `check-brief` warns and the finding has `insufficient` support. Map the second field to a separate product record, such as `plans.team.csv_export`, and recheck. Two distinct fields in one document can agree or conflict. A separate conflict still takes precedence in the overall decision.
+
+The automatic check covers the same source ID with equal field names, identical extraction mappings or equivalent JSON root paths (`""`, `"$"`, `"."`). Different source IDs or different selectors can still point to the same evidence. Inspect the selected records before relying on the result.
+
 ## Connect your own product
 
 `init` produces a working **fictional** brief. It does not discover your product or infer browser steps. Make these edits before describing the result as a review of your application:

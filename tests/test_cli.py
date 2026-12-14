@@ -121,6 +121,23 @@ def test_check_brief_does_not_capture_or_resolve_dns(tmp_path, monkeypatch, caps
     assert result["warnings"] == ["tasks[0].steps: No text assertion was declared. This task cannot establish a pass."]
 
 
+def test_check_brief_warns_when_two_labels_use_the_same_selector(tmp_path, capsys):
+    brief = {
+        "permissions": {"allowed_hosts": ["approved.example.test"]},
+        "sources": [{"id": "terms", "url": "https://approved.example.test/terms", "format": "html",
+                     "fields": {"offer": "#export", "plan": "#export"}}],
+        "claims": [{"id": "export", "source_id": "terms", "field": "offer",
+                    "actual_source_id": "terms", "actual_field": "plan"}],
+    }
+    path = tmp_path / "brief.json"
+    path.write_text(json.dumps(brief), encoding="utf-8")
+    assert main(["check-brief", "--brief", str(path)]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["valid"] is True and not result["errors"]
+    warning, = result["warnings"]
+    assert "claims[0].actual_field" in warning and "terms.offer" in warning
+
+
 def test_check_brief_reports_malformed_json(tmp_path):
     brief = tmp_path / "broken.json"
     brief.write_text('{"sources":', encoding="utf-8")

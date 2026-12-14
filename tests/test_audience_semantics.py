@@ -1,6 +1,11 @@
 """Three audience conclusions must remain distinct after copy is repaired."""
+import json
+
+import pytest
+
 from decision_recheck.demo import build_demo, example_brief
 from decision_recheck.engine import run_case
+from decision_recheck.preflight import check_brief
 
 
 def test_copy_repair_resolves_marketing_alignment_but_preserves_buyer_failures(tmp_path):
@@ -59,3 +64,73 @@ def test_price_condition_and_type_mismatch_have_distinct_follow_ups(tmp_path):
     decision = next(d for d in unresolved["decisions"] if d.get("requirement_id") == "budget")
     assert decision["fit"] == "inconclusive"
     assert "Select a compatible value for pricing.price" in decision["next_step"]
+
+
+@pytest.mark.parametrize("fields, reference", [
+    ({}, "promise"),
+    ({"promise": "csv", "copy": "csv"}, "copy"),
+    ({"promise": ".", "copy": "$"}, "copy"),
+    ({"promise": "$", "copy": ""}, "copy"),
+])
+def test_one_extraction_cannot_verify_itself(tmp_path, fields, reference):
+    brief = {
+        "sources": [{"id": "offer", "inline": {"promise": True, "csv": True}, "fields": fields}],
+        "claims": [{"id": "export", "source_id": "offer", "field": "promise",
+                    "actual_source_id": "offer", "actual_field": reference}],
+    }
+    path = tmp_path / "brief.json"
+    path.write_text(json.dumps(brief), encoding="utf-8")
+    errors, warnings = check_brief(path)
+    assert not errors
+    assert len(warnings) == 1 and "claims[0]" in warnings[0] and "actual_field" in warnings[0]
+    root = tmp_path / "result"
+    bundle = run_case(path, root)
+    finding, = bundle["findings"]
+    assert finding["support"] == "insufficient"
+    assert finding["evidence_ids"] == ["source-offer"]
+    assert "offer.promise" in finding["summary"] and f"offer.{reference}" in finding["summary"]
+    assert "distinct product reference" in (root / "report-marketing.html").read_text(encoding="utf-8")
+    assert {d["audience"]: d["fit"] for d in bundle["decisions"]} == {
+        "marketing": "inconclusive", "owner": "inconclusive",
+    }
+    assert bundle["freshness"]["state"] == "CURRENT"
+
+
+def test_missing_self_reference_still_requires_both_observations(tmp_path):
+    brief = example_brief()
+    brief["claims"][0].update(field="absent", actual_source_id="offer", actual_field="absent")
+    bundle = run_case(brief, tmp_path / "missing")
+    finding = next(f for f in bundle["findings"] if f["id"] == "finding-claim-offer-export")
+    assert finding["support"] == "insufficient"
+    assert "No value was established for offer.absent" in finding["summary"]
+    assert "distinct product reference" in finding["suggestion"]
+
+
+@pytest.mark.parametrize("entitlement, support, fit", [
+    (True, "supported", "meets"),
+    (False, "conflicting", "fails"),
+])
+def test_separate_fields_in_one_document_remain_comparable(tmp_path, entitlement, support, fit):
+    brief = {
+        "sources": [{"id": "terms", "inline": {"promise": True, "plan": {"allowed": entitlement}},
+                     "fields": {"offer": "promise", "actual": "plan.allowed"}}],
+        "claims": [{"id": "export", "source_id": "terms", "field": "offer",
+                    "actual_source_id": "terms", "actual_field": "actual"}],
+    }
+    path = tmp_path / "brief.json"
+    path.write_text(json.dumps(brief), encoding="utf-8")
+    assert check_brief(path) == ([], [])
+    bundle = run_case(path, tmp_path / "comparison")
+    assert bundle["findings"][0]["support"] == support
+    assert {d["fit"] for d in bundle["decisions"]} == {fit}
+    assert bundle["freshness"]["state"] == "CURRENT"
+
+
+def test_self_comparison_keeps_independent_conflicts_visible(tmp_path):
+    brief = example_brief("B")
+    brief["claims"][0]["actual_source_id"] = "offer"
+    bundle = run_case(brief, tmp_path / "mixed")
+    findings = {f["id"]: f["support"] for f in bundle["findings"]}
+    assert findings["finding-claim-offer-export"] == "insufficient"
+    assert findings["finding-claim-help-export"] == "conflicting"
+    assert {d["fit"] for d in bundle["decisions"] if d["audience"] in ("owner", "marketing")} == {"fails"}

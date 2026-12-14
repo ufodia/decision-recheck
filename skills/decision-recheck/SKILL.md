@@ -21,6 +21,8 @@ For browser checks, inspect the authorized page in the intended rendered state b
 
 Run `decision-recheck check-brief --brief brief.json` against the exact file intended for capture. Fix known mapping and permission errors and read the coverage warnings. This check reads only the brief. Page availability, selectors, and task outcomes remain unverified until collection.
 
+For a claim, trace both field names back to what they select. If the product reference repeats the statement itself, map it to a separate plan term or leave the comparison unresolved. Inspect provenance even across different source IDs. [Independent outcome checks](https://github.com/magnus919/agent-skills/commit/ecbcca9f30f1e0c1c0d4fb77d1dfad420477e3c6) informed this check.
+
 Use each key only once per object in a JSON brief. The runner rejects repeated keys before checking field mappings, including keys that decode from different escape spellings. This file-brief check draws on a CI check for tracked JSON files in Corey Haines's MIT-licensed Marketing Skills repository. [Pinned change](https://github.com/coreyhaines31/marketingskills/commit/0f97658bbadcb96a48346145bfc2a4f5c2419d60)
 
 ## Run and inspect

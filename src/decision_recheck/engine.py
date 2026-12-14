@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import uuid
 from pathlib import Path
-from .models import BriefError,compare,load_brief
+from .models import BriefError,claim_compares_itself,compare,load_brief
 from .policy import Budget,BudgetExceeded
 from .storage import artifact,load_bundle,now,write_json
 from .freshness import FreshnessSession
@@ -69,13 +69,19 @@ def _evaluate(bundle,brief,session):
         expected=_field(advertised,claim["field"])
         observed=_field(actual,claim["actual_field"])
         available=expected is not None and observed is not None
-        matched=compare(observed,"eq",expected) if available else None
+        self_comparison=claim_compares_itself(brief,claim)
+        matched=compare(observed,"eq",expected) if available and not self_comparison else None
         evidence=[s["artifact_id"] for s in (advertised,actual) if s and s.get("artifact_id")]
         evidence=list(dict.fromkeys(evidence))
         cid="finding-claim-"+claim["id"]
         claim_field=f"{claim['source_id']}.{claim['field']}"
         product_field=f"{claim['actual_source_id']}.{claim['actual_field']}"
-        if available:
+        if self_comparison:
+            summary=f"The comparison is unresolved. {product_field} points back to the statement at {claim_field}."
+            if not available:
+                summary+=f" No value was established for {claim_field}."
+            suggestion=f"Verify {claim_field} against a distinct product reference for the selected plan and rerun the comparison."
+        elif available:
             summary=f"Supplied statement {claim_field}: {expected!r}. Scoped product reference {product_field}: {observed!r}."
             suggestion=(
                 f"Verify the scoped behavior against {product_field}. If confirmed, correct {claim_field} for the selected plan and compare it again."
@@ -87,7 +93,7 @@ def _evaluate(bundle,brief,session):
             summary=f"The comparison is unresolved. No value was established for {missing}."
             suggestion=f"Obtain {missing} for the selected plan before publishing or correcting this statement."
         findings.append({"id":cid,"title":claim.get("label",claim["id"]),"summary":summary,"severity":"high" if matched is False else "info","support":"conflicting" if matched is False else "supported" if matched is True else "insufficient","evidence_ids":evidence,"review":"proposed","audiences":["owner","marketing"],"suggestion":suggestion})
-        session.reason(cid,[claim["source_id"],claim["actual_source_id"]])
+        session.reason(cid,list(dict.fromkeys([claim["source_id"],claim["actual_source_id"]])))
     for task in bundle["tasks"]:
         if task["execution"] in ("failed","blocked","not_tested","interrupted"):
             failed=task["execution"]=="failed"
@@ -113,7 +119,7 @@ def _evaluate(bundle,brief,session):
         else:
             summary={
                 "fails": "Some supplied statements conflict with their scoped product references. Verify behavior and the selected plan before correcting the indicated statements.",
-                "inconclusive": "No conclusive comparison covers all supplied statements. Resolve the missing source fields before relying on the claims.",
+                "inconclusive": "No conclusive comparison covers all supplied statements. Check each unresolved statement against a distinct product reference before relying on it.",
                 "meets": "The selected statement and product fields agree for this plan. Any task or buyer gaps are separate from this document comparison.",
             }[fit]
         decisions.append({"id":rid,"audience":audience,"title":title,"fit":fit,"summary":summary,"evidence_ids":evidence,"review":"proposed"})

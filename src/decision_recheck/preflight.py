@@ -1,7 +1,7 @@
 """Inspect a brief's local configuration without capturing evidence."""
 from pathlib import Path
 
-from .models import load_brief
+from .models import claim_compares_itself, load_brief
 from .policy import PolicyError, check_action, check_url
 
 
@@ -43,6 +43,13 @@ def check_brief(path: Path) -> tuple[list[str], list[str]]:
                         f"{collection}[{index}].{field_key}: {record[field_key]!r} "
                         f"is not in the selected fields for source {source_id!r}."
                     )
+
+    for index, claim in enumerate(brief["claims"]):
+        if claim_compares_itself(brief, claim):
+            warnings.append(
+                f"claims[{index}].actual_field: This comparison points back to "
+                f"{claim['source_id']}.{claim['field']}. Select a distinct product reference."
+            )
 
     for index, task in enumerate(brief["tasks"]):
         if task.get("method") == "fixture":

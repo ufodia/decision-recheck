@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 SCHEMA_VERSION = "1.0"
+_ROOT_PATHS = ("", "$", ".")
 ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$")
 DEFAULT_LIMITS = {"max_browser_actions":36,"max_model_calls":40,"max_tokens":12000,"timeout_seconds":1200,"max_response_bytes":1000000}
 class BriefError(ValueError):
@@ -149,8 +150,25 @@ def load_brief(value: dict | str | Path) -> dict:
     permissions.setdefault("allowed_actions",["read","assert_text"])
     return brief
 
+
+def claim_compares_itself(brief: dict, claim: dict) -> bool:
+    """Compare declared extraction targets, never the values observed there."""
+    if claim["source_id"] != claim["actual_source_id"]:
+        return False
+    field, reference = claim["field"], claim["actual_field"]
+    if field == reference:
+        return True
+    source = next(s for s in brief["sources"] if s["id"] == claim["source_id"])
+    fields = source.get("fields", {})
+    if field not in fields or reference not in fields:
+        return False
+    left, right = fields[field], fields[reference]
+    uses_paths = "inline" in source or source.get("format") != "html"
+    return left == right or (uses_paths and left in _ROOT_PATHS and right in _ROOT_PATHS)
+
+
 def resolve_field(value: Any, path: str) -> Any:
-    if path in ("","$","."):
+    if path in _ROOT_PATHS:
         return value
     current=value
     for part in path.split("."):
