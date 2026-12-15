@@ -181,7 +181,7 @@ function renderEvidence(bundle) {
   return lookup;
 }
 
-function renderReport(bundle, lookup) {
+function renderReport(bundle, lookup, keepTrailOpen) {
   const container = byId('report-content');
   container.replaceChildren();
   const decisions = bundle.decisions.filter(decision => decision.audience === state.audience);
@@ -216,6 +216,7 @@ function renderReport(bundle, lookup) {
   }
   if (bundle.changes.length) {
     const changeBox = element('details', 'change-note');
+    changeBox.open = keepTrailOpen;
     const changed = bundle.changes.filter(change => isObject(change) && change.kind === 'changed').length;
     changeBox.append(element('summary', '', `Recorded recheck · ${changed} changed dependency record${changed === 1 ? '' : 's'}`));
     changeBox.append(element('p', 'change-explanation', 'Expand the source and task dependency trail below. An unchanged record can reuse scoped fixture evidence; live browser tasks still rerun.'));
@@ -266,11 +267,12 @@ function render() {
   const snapshot = state.catalog && state.catalog.snapshots.find(item => item.id === state.snapshot);
   const bundle = state.imported || snapshot?.bundle;
   if (!bundle) return;
+  const keepTrailOpen = state.bundle === bundle && Boolean(byId('report-content').querySelector('.change-note[open]'));
   if (state.bundle !== bundle) {
     state.bundle = bundle;
     state.evidence = renderEvidence(bundle);
   }
-  renderReport(bundle, state.evidence);
+  renderReport(bundle, state.evidence, keepTrailOpen);
   byId('run-status').textContent = `${tokenText(bundle.status)} run`;
   byId('run-status').classList.toggle('warning', bundle.status !== 'complete');
   byId('case-scope').textContent = [bundle.scope.plan, bundle.scope.currency, bundle.scope.billing_period].filter(value => typeof value === 'string').join(' · ') || 'Scope not recorded';
@@ -298,7 +300,7 @@ function render() {
 function markSnapshot(id, focus) {
   for (const button of document.querySelectorAll('[data-snapshot]')) {
     const selected = button.dataset.snapshot === id;
-    button.setAttribute('aria-selected', String(selected && !state.imported && Boolean(state.catalog)));
+    button.setAttribute('aria-selected', String(selected && !state.imported && Boolean(state.catalog || state.loading)));
     button.tabIndex = selected ? 0 : -1;
     if (selected && focus) button.focus();
   }
@@ -398,7 +400,6 @@ async function loadDemo() {
   state.loading = true;
   const retry = byId('retry-fixture');
   retry.setAttribute('aria-disabled', 'true');
-  retry.textContent = 'Loading example…';
   byId('demo-feedback').textContent = 'Loading the recorded example…';
   byId('snapshot-panel').setAttribute('aria-busy', String(!state.imported));
   const controller = new AbortController();
@@ -428,7 +429,6 @@ async function loadDemo() {
     clearTimeout(timeout);
     state.loading = false;
     retry.removeAttribute('aria-disabled');
-    retry.textContent = 'Retry loading example';
     byId('snapshot-panel').setAttribute('aria-busy', 'false');
   }
 }

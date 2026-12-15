@@ -86,6 +86,42 @@ def test_demo_tabs_support_keyboard_and_evidence_expansion(demo_page):
     expect(evidence).to_have_attribute("open", "")
 
 
+def _control_boxes(locator):
+    return locator.evaluate_all("""items => items.map(item => {
+        const {x, y, width, height} = item.getBoundingClientRect()
+        return [x, y, width, height]
+    }).flat()""")
+
+
+@pytest.mark.parametrize("width", [320, 390, 768, 1440])
+def test_audience_tabs_keep_their_hit_areas(demo_page, width):
+    page, _, _ = demo_page
+    page.set_viewport_size({"width": width, "height": 800})
+    tabs = page.locator("[data-role]")
+    page.locator(".role-tabs").evaluate("el => el.scrollIntoView({block:'center', behavior:'instant'})")
+    page.evaluate("document.fonts.ready")
+    before = _control_boxes(tabs)
+    for role in ("buyer", "marketing", "owner"):
+        tab = page.locator(f"#role-{role}")
+        tab.click()
+        expect(tab).to_have_attribute("aria-selected", "true")
+        assert _control_boxes(tabs) == pytest.approx(before, abs=0.25)
+        assert page.evaluate("document.documentElement.scrollWidth") == width
+
+
+def test_change_trail_stays_open_only_for_the_same_snapshot(demo_page):
+    page, _, _ = demo_page
+    page.locator("#snapshot-B").click()
+    trail = page.locator(".change-note")
+    trail.locator("summary").click()
+    for selector in ("#role-buyer", "#snapshot-B"):
+        page.locator(selector).click()
+        expect(trail).to_have_attribute("open", "")
+    page.locator("#snapshot-C").click()
+    expect(trail).to_be_visible()
+    expect(trail).not_to_have_attribute("open", "")
+
+
 def test_demo_json_download_is_the_selected_generated_bundle(demo_page, tmp_path):
     page, _, _ = demo_page
     page.locator('[data-snapshot="B"]').click()
@@ -176,6 +212,54 @@ def _import_example(page, catalog):
     return bundle
 
 
+@pytest.mark.parametrize("width", [320, 768, 1440])
+def test_import_keeps_file_actions_in_place_with_long_titles(unloaded_demo_page, width):
+    page, base_url, catalog = unloaded_demo_page
+    page.set_viewport_size({"width": width, "height": 800})
+    page.goto(base_url)
+    expect(page.locator("#download-bundle")).to_be_enabled()
+    label = page.locator(".import-label")
+    label.evaluate("el => el.scrollIntoView({block:'center', behavior:'instant'})")
+    page.evaluate("document.fonts.ready")
+    actions = page.locator(".import-label, #download-bundle")
+    before = _control_boxes(actions)
+    bundle = deepcopy(catalog["snapshots"][1]["bundle"])
+    bundle["title"] = "Scope" * 22
+    bundle["scope"]["plan"] = "Plan" * 22
+    bundle["sources"][0]["id"] = "QuarterlyExportCheck" * 4
+    bundle["status"] = "Test" * 22
+    with page.expect_file_chooser() as chooser:
+        label.click()
+    chooser.value.set_files({"name": "review.json", "mimeType": "application/json",
+                             "buffer": json.dumps(bundle).encode()})
+    expect(page.locator("#case-title")).to_have_text(bundle["title"])
+    assert _control_boxes(actions) == pytest.approx(before, abs=0.25)
+    page.locator(".evidence-item").first.locator("summary").click()
+    assert page.locator("#case-title").evaluate("el => el.scrollWidth <= el.clientWidth")
+    assert page.evaluate("document.documentElement.scrollWidth") == width
+
+
+def test_retry_target_stays_put_during_pending_request(unloaded_demo_page):
+    page, base_url, catalog = unloaded_demo_page
+    page.set_viewport_size({"width": 320, "height": 568})
+    page.route("**/data/demo.json", lambda route: route.fulfill(status=503, body="{}"), times=1)
+    page.goto(base_url)
+    retry = page.locator("#retry-fixture")
+    expect(retry).to_be_visible()
+    retry.evaluate("el => el.scrollIntoView({block:'center', behavior:'instant'})")
+    page.evaluate("document.fonts.ready")
+    before = _control_boxes(retry)
+    pending = []
+    page.route("**/data/demo.json", lambda route: pending.append(route))
+    retry.click()
+    expect(retry).to_have_attribute("aria-disabled", "true")
+    expect(page.locator("#demo-feedback")).to_contain_text("Loading")
+    assert _control_boxes(retry) == pytest.approx(before, abs=0.25)
+    pending.pop().fulfill(json=catalog)
+    expect(retry).to_be_hidden()
+    expect(page.locator("#snapshot-A")).to_be_focused()
+
+
 def test_missing_catalog_keeps_import_until_successful_retry(unloaded_demo_page):
     page, base_url, catalog = unloaded_demo_page
     def fail(route):
@@ -229,17 +313,22 @@ def test_changed_offer_cta_remembers_selection_while_loading(unloaded_demo_page)
 
 def test_pending_catalog_uses_last_selected_snapshot_and_audience(unloaded_demo_page):
     page, base_url, catalog = unloaded_demo_page
+    page.set_viewport_size({"width": 1440, "height": 960})
     pending = []
     page.route("**/data/demo.json", lambda route: pending.append(route))
     page.goto(base_url, wait_until="domcontentloaded")
     page.locator('[data-snapshot="B"]').click()
     page.locator('[data-snapshot="C"]').click()
     page.locator('[data-role="marketing"]').click()
+    tabs = page.locator("[data-role]")
+    page.evaluate("document.fonts.ready")
+    before = _control_boxes(tabs)
     expect(page.locator("#demo-feedback")).not_to_contain_text("local preview")
     assert len(pending) == 1
     pending[0].fulfill(status=200, content_type="application/json", body=json.dumps(catalog))
     expect(page.locator('[data-snapshot="C"]')).to_have_attribute("aria-selected", "true")
     expect(page.locator("#open-report")).to_have_attribute("href", "/data/C/report-marketing.html")
+    assert _control_boxes(tabs) == pytest.approx(before, abs=0.25)
 
 
 def test_retry_keeps_focus_on_failure_and_recovers_queued_snapshot(unloaded_demo_page):
