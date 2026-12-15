@@ -9,13 +9,18 @@ from playwright.sync_api import expect, sync_playwright
 
 
 @pytest.fixture
-def demo_page():
+def demo_page(request):
     base_url = os.environ.get("DRC_DEMO_URL")
     if not base_url: pytest.skip("Set DRC_DEMO_URL to test the served static demo")
     with sync_playwright() as p:
         channel = os.environ.get("DRC_BROWSER_CHANNEL", "chromium")
         browser = p.chromium.launch(channel=channel, headless=True)
-        context = browser.new_context(accept_downloads=True)
+        width = getattr(request, "param", None)
+        options = {}
+        if width is not None:
+            options = {"viewport": {"width": width, "height": 800},
+                       "is_mobile": width < 1000, "has_touch": width < 1000}
+        context = browser.new_context(accept_downloads=True, **options)
         page = context.new_page()
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
@@ -93,19 +98,26 @@ def _control_boxes(locator):
     }).flat()""")
 
 
-@pytest.mark.parametrize("width", [320, 390, 768, 1440])
-def test_audience_tabs_keep_their_hit_areas(demo_page, width):
+@pytest.mark.parametrize("demo_page", [320, 390, 768, 1440], indirect=True)
+def test_audience_tabs_keep_their_hit_areas(demo_page):
     page, _, _ = demo_page
-    page.set_viewport_size({"width": width, "height": 800})
+    width = page.viewport_size["width"]
     tabs = page.locator("[data-role]")
     page.locator(".role-tabs").evaluate("el => el.scrollIntoView({block:'center', behavior:'instant'})")
     page.evaluate("document.fonts.ready")
     before = _control_boxes(tabs)
     for role in ("buyer", "marketing", "owner"):
         tab = page.locator(f"#role-{role}")
-        tab.click()
+        if width < 1000:
+            tab.tap()
+        else:
+            tab.click()
         expect(tab).to_have_attribute("aria-selected", "true")
         assert _control_boxes(tabs) == pytest.approx(before, abs=0.25)
+        assert tab.evaluate("""el => {
+            const {x,y,width,height} = el.getBoundingClientRect()
+            return el.contains(document.elementFromPoint(x + width/2, y + height/2))
+        }""")
         assert page.evaluate("document.documentElement.scrollWidth") == width
 
 
@@ -249,13 +261,20 @@ def test_retry_target_stays_put_during_pending_request(unloaded_demo_page):
     retry.evaluate("el => el.scrollIntoView({block:'center', behavior:'instant'})")
     page.evaluate("document.fonts.ready")
     before = _control_boxes(retry)
-    pending = []
-    page.route("**/data/demo.json", lambda route: pending.append(route))
-    retry.click()
-    expect(retry).to_have_attribute("aria-disabled", "true")
-    expect(page.locator("#demo-feedback")).to_contain_text("Loading")
-    assert _control_boxes(retry) == pytest.approx(before, abs=0.25)
-    pending.pop().fulfill(json=catalog)
+    pending = {}
+
+    def complete_retry(route):
+        pending["disabled"] = retry.get_attribute("aria-disabled")
+        pending["message"] = page.locator("#demo-feedback").inner_text()
+        pending["box"] = _control_boxes(retry)
+        route.fulfill(json=catalog)
+
+    page.route("**/data/demo.json", complete_retry)
+    with page.expect_response(lambda response: response.url.endswith("/data/demo.json")):
+        retry.click()
+    assert pending["disabled"] == "true"
+    assert "Loading" in pending["message"]
+    assert pending["box"] == pytest.approx(before, abs=0.25)
     expect(retry).to_be_hidden()
     expect(page.locator("#snapshot-A")).to_be_focused()
 
