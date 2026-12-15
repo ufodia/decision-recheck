@@ -339,6 +339,7 @@ function chooseAudience(audience, focus = false) {
   }
   byId('report-panel').setAttribute('aria-labelledby', `role-${audience}`);
   render();
+  document.dispatchEvent(new CustomEvent('report-audience', { detail: audience }));
 }
 
 function wireTabs(selector, choose, field) {

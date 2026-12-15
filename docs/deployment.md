@@ -21,6 +21,12 @@ Vercel linking may create a local `.env.local` and `.vercel/` metadata. Keep bot
 
 The initial publication uses explicit CLI deployments; automatic deployment on every Git push was not configured by this workflow.
 
+### Print Studio checks
+
+The static viewer includes a local adaptation of [Formsemble Print Studio 1.7.0](https://github.com/ufodia/formsemble/blob/e527fb1e92dfaaeddf6ce789739a1cf5e4acbdc9/skills/formsemble/assets/print-studio.html) by ufodia, under the same MIT license. No runtime package or external script is needed. Keep the fallback in `site/assets/orbit.svg` synchronized with the initial frame by saving **Product** at the default settings (Fern, seed 727, 88 lines, 36°).
+
+Check the served `/print-studio.js` and `/assets/orbit.svg` against the release commit. Run `uv run python scripts/check.py -q tests/test_site_demo.py` for a local preview, or set `DRC_DEMO_URL` to the verified production root and run `uv run pytest -q tests/test_site_demo.py`. Check touch, keyboard, reduced motion, the selected report and the saved SVG. The static illustration remains available when scripting is disabled.
+
 ## Search configuration
 
 The homepage has a self-referencing production canonical and absolute social-preview URLs. The sitemap contains only the public homepage; update `lastmod` when that page has a meaningful content change.

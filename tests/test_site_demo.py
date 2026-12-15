@@ -4,6 +4,7 @@ from copy import deepcopy
 import json
 import os
 from urllib.parse import urljoin
+from xml.etree import ElementTree
 import pytest
 from playwright.sync_api import expect, sync_playwright
 
@@ -31,6 +32,89 @@ def demo_page(request):
         yield page, base_url, errors
         browser.close()
         assert errors == [], errors
+
+
+@pytest.mark.parametrize("demo_page", [390], indirect=True)
+def test_print_studio_touch_playback_and_export_selected_frame(demo_page):
+    page, _, _ = demo_page
+    studio = page.locator("#print-studio")
+    play = studio.locator("#print-play")
+    phase = studio.locator("#print-phase")
+    studio.locator('[data-edition="marketing"]').tap()
+    expect(studio.locator("#print-title")).to_contain_text("Bloom")
+    expect(play).to_have_accessible_name("Play animation")
+    initial = phase.input_value()
+    play.tap()
+    expect(play).to_have_accessible_name("Pause animation")
+    expect(phase).not_to_have_value(initial)
+    play.tap()
+    expect(play).to_have_accessible_name("Play animation")
+    phase.press("End")
+    phase.press("ArrowLeft")
+    expect(phase).to_have_value("358")
+    with page.expect_download() as saved:
+        studio.locator("#print-save").tap()
+    assert saved.value.suggested_filename.endswith(".svg")
+    svg = ElementTree.parse(saved.value.path()).getroot()
+    assert svg.tag == "{http://www.w3.org/2000/svg}svg"
+    recipe = json.loads(svg.findtext("{*}metadata"))
+    assert (recipe["study"], recipe["phase"]) == (2, 358)
+    tags = {node.tag.split("}")[-1] for node in svg.iter()}
+    assert tags & {"path", "ellipse", "polygon", "polyline"}
+    assert tags.isdisjoint({"script", "animate", "animateTransform", "foreignObject"})
+
+
+@pytest.mark.parametrize("demo_page", [320, 1440], indirect=True)
+def test_print_studio_and_report_share_audience_with_reduced_motion(demo_page):
+    page, _, _ = demo_page
+    page.emulate_media(reduced_motion="reduce")
+    page.reload()
+    expect(page.locator("#download-bundle")).to_be_enabled()
+    title = page.locator("#print-title")
+    selected = page.locator('[data-edition][aria-pressed="true"]')
+    expect(title).to_contain_text("Orbit")
+    expect(selected).to_have_attribute("data-edition", "owner")
+    expect(page.locator("#print-play")).to_have_accessible_name("Play animation")
+    page.locator('[data-edition="buyer"]').click()
+    expect(title).to_contain_text("Strata")
+    page.locator("#explore-changed-offer").click()
+    expect(page.locator("#role-buyer")).to_have_attribute("aria-selected", "true")
+    expect(page.locator("#open-report")).to_have_attribute("href", "/data/B/report-buyer.html")
+    page.locator("#role-buyer").press("ArrowRight")
+    expect(page.locator("#role-marketing")).to_be_focused()
+    expect(title).to_contain_text("Bloom")
+    expect(selected).to_have_attribute("data-edition", "marketing")
+    expect(page.locator("#print-play")).to_have_accessible_name("Play animation")
+    assert page.evaluate("document.documentElement.scrollWidth") == page.viewport_size["width"]
+
+
+@pytest.mark.parametrize("demo_page", [320, 820, 1366], indirect=True)
+def test_print_controls_stay_in_place_and_settings_belong_to_the_reader(demo_page):
+    page, _, _ = demo_page
+    page.emulate_media(reduced_motion="reduce")
+    controls = page.locator("#print-adjust, #print-play, #print-save, #explore-changed-offer")
+    page.locator("#print-adjust").scroll_into_view_if_needed()
+    before = _control_boxes(controls)
+    page.locator("#print-adjust").click()
+    assert _control_boxes(controls) == before
+    page.locator("#print-ink").select_option(label="Ember")
+    page.locator("#print-seed").fill("9999")
+    lines = page.locator("#print-density")
+    lines.fill("145")
+    expect(page.locator("#print-error")).to_contain_text("144")
+    lines.fill("144")
+    expect(page.locator("#print-error")).to_be_empty()
+    page.locator('[data-edition="buyer"]').click()
+    expect(lines).to_have_value("64")
+    page.locator('[data-edition="owner"]').click()
+    expect(lines).to_have_value("144")
+    expect(page.locator("#print-seed")).to_have_value("9999")
+    expect(page.locator("#print-ink")).to_have_value("Ember")
+    assert page.evaluate("document.documentElement.scrollWidth") == page.viewport_size["width"]
+    page.locator("#print-reset").click()
+    expect(lines).to_have_value("88")
+    page.locator("#print-report").click()
+    expect(page.locator("#report-content h3")).to_be_in_viewport()
 
 
 def test_demo_snapshot_and_audience_views_use_actual_report_data(demo_page):
@@ -336,6 +420,8 @@ def test_pending_catalog_uses_last_selected_snapshot_and_audience(unloaded_demo_
     pending = []
     page.route("**/data/demo.json", lambda route: pending.append(route))
     page.goto(base_url, wait_until="domcontentloaded")
+    page.locator('[data-edition="buyer"]').click()
+    expect(page.locator("#open-report")).to_be_hidden()
     page.locator('[data-snapshot="B"]').click()
     page.locator('[data-snapshot="C"]').click()
     page.locator('[data-role="marketing"]').click()
@@ -347,6 +433,7 @@ def test_pending_catalog_uses_last_selected_snapshot_and_audience(unloaded_demo_
     pending[0].fulfill(status=200, content_type="application/json", body=json.dumps(catalog))
     expect(page.locator('[data-snapshot="C"]')).to_have_attribute("aria-selected", "true")
     expect(page.locator("#open-report")).to_have_attribute("href", "/data/C/report-marketing.html")
+    expect(page.locator("#open-report")).to_be_visible()
     assert _control_boxes(tabs) == pytest.approx(before, abs=0.25)
 
 
