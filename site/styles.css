@@ -145,21 +145,79 @@ h2 { font: normal clamp(35px, 3.35vw, 45px)/1.12 var(--serif); letter-spacing: -
   .editions button[aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -4px; text-decoration: underline; }
   #print-play svg, #print-save svg { color: ButtonText; }
 }
-.purpose-strip { background: #e4ebd6; }
-.purpose-strip > .page-width { display: flex; align-items: center; justify-content: space-between; gap: 25px; padding-top: 23px; padding-bottom: 23px; }
-.example-price { display: grid; gap: 4px; }
-.price { font: 26px/1.25 var(--serif); }
-.price s { color: var(--muted); text-decoration-thickness: 1px; }
-.price strong { font-weight: 400; font-style: italic; }
-.purpose-strip p { font-size: 14px; }
-.purpose-strip a { width: 44px; height: 44px; border: 1px solid #65816b; display: grid; place-items: center; text-decoration: none; flex: none; }
-.purpose-strip a:hover { background: var(--ink); color: var(--paper); }
+/* The graph uses the fictional pricing records. A fixed two pixels per dollar
+   puts $9, $20 and $49 at 122, 100 and 42 pixels from the top of the plot. */
+.purpose-strip { --wash: #e4ebd6; background: var(--wash); }
+.purpose-strip > .page-width {
+  display: grid; grid-template-columns: minmax(0, .62fr) minmax(0, 1fr);
+  align-items: center; gap: clamp(30px, 6vw, 92px); padding-block: 36px;
+}
+.price-brief .eyebrow { margin-bottom: 10px; }
+.price-brief h2 { font-size: clamp(32px, 2.85vw, 39px); text-wrap: balance; }
+.price-brief p:last-child { font-size: 14px; margin-top: 14px; max-width: 48ch; }
+.price-chart { min-width: 0; margin: 0; container-type: inline-size; }
+.price-chart figcaption {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  gap: 4px 12px; font-size: 14px; font-weight: 600; border-bottom: 1px solid #a3b098; padding-bottom: 8px;
+}
+.price-chart figcaption span { font: 11px var(--mono); text-transform: uppercase; letter-spacing: 1px; }
+.price-plot { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); position: relative; padding-top: 12px; }
+.price-plot svg { position: absolute; left: 0; top: 12px; width: 100%; height: 140px; }
+.budget-rule {
+  position: absolute; right: 0; top: 112px; transform: translateY(-50%); background: var(--wash);
+  padding: 3px 0 3px 7px; font: 12px var(--mono);
+}
+.price-gap {
+  position: absolute; top: 54px; left: 61%; height: 58px; transform: translateX(-50%);
+  display: flex; align-items: center; color: var(--rust); font: bold 12px var(--mono);
+  background: linear-gradient(var(--wash), var(--wash)) center right / 40px 21px no-repeat;
+}
+.price-gap:before {
+  content: ""; width: 7px; height: 100%; margin-right: 5px;
+  background: linear-gradient(currentColor, currentColor) center / 1px 100% no-repeat;
+  box-shadow: inset 0 1px, inset 0 -1px;
+}
+.price-plot a {
+  --level: 42px; color: var(--rust); position: relative; padding-top: 140px;
+  text-decoration: none; text-align: center;
+}
+.price-plot a:first-of-type { --level: 122px; color: var(--ink); }
+.price-plot a:before, .price-plot a:after {
+  content: ""; position: absolute; top: var(--level); left: 50%; background: var(--wash);
+  transform: translate(-50%,-50%); width: 16px; height: 16px; border: 1px solid; border-radius: 50%;
+}
+.price-plot a:after { background: currentColor; width: 7px; height: 7px; }
+.price-plot .cost {
+  display: flex; justify-content: center; gap: 5px; align-items: baseline;
+  position: absolute; top: calc(var(--level) - 46px); width: 100%; font-size: 13px;
+}
+.cost b { font: 27px/1.2 var(--serif); letter-spacing: -1px; }
+.price-plot a:first-of-type .cost { top: 57px; }
+.case-link {
+  font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center;
+  gap: 9px; color: var(--ink); border-top: 1px solid #a3b098; min-height: 44px;
+}
+.price-plot a:is(:focus-visible,:hover) .case-link { background: var(--ink); color: var(--surface); }
+.price-plot a:is(:focus-visible,:hover):before { outline: 1px solid; outline-offset: 4px; }
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes trace-price { from { clip-path: inset(-3px 100% -3px 0); } to { clip-path: inset(-3px 0); } }
+  .price-chart.traced .price-trace {
+    animation: trace-price 1.15s cubic-bezier(.3,.55,.5,1) both;
+  }
+  .price-chart.traced .price-gap { animation: ink-in .3s .62s both; }
+  .case-link { transition: background-color .16s, color .16s; }
+}
+@container (max-width: 438px) {
+  .case-link { flex-direction: column; font-size: 12px; gap: 0; padding: 8px 1px; }
+  .price-chart figcaption { font-size: 13px; }
+  .price-chart figcaption span { letter-spacing: 0; font-size: 10px; }
+  .price-plot .cost { font-size: 12px; }
+  .cost b { font-size: 24px; }
+}
 @media (max-width: 780px) {
   .hero-visual { width: 100%; max-width: 530px; margin-inline: auto; }
-  .purpose-strip > .page-width { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
-  .purpose-strip a { grid-column: 2; grid-row: 1; }
-  .purpose-strip p { grid-column: 1 / -1; font-size: 13px; }
-  .example-price .label { font-size: 10px; letter-spacing: .8px; }
+  .purpose-strip > .page-width { grid-template-columns: minmax(0, 1fr); gap: 24px; padding-block: 28px 20px; }
+  .price-brief p:last-child { margin-top: 10px; }
 }
 .demo-section { padding-top: 80px; padding-bottom: 65px; }
 .section-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 45px; margin-bottom: 32px; }

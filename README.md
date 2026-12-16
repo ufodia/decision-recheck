@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="assets/cover.svg" alt="Decision Recheck — Test the promise. Explain the decision. Recheck what changed." width="100%">
+  <img src="docs/studio.svg" width="100%" alt="CSV export moves from the $9 Starter plan to $49 Pro. Correcting the help page leaves the buyer’s $20 budget unmet.">
 </p>
 
 <p align="center">
-  <a href="https://decision-recheck.vercel.app/">Live demo</a> ·
-  <a href="https://github.com/ufodia/decision-recheck/actions">Checks</a> ·
+  <a href="https://decision-recheck.vercel.app/#demo">Live demo</a> ·
   <a href="#run-the-demo">Quick start</a> ·
+  <a href="https://github.com/ufodia/decision-recheck/actions">Checks</a> ·
   <a href="#four-model-roles-one-decision-contract">Four roles</a> ·
   <a href="#real-llm-validation">Live LLM validation</a> ·
   <a href="docs/architecture.md">Architecture</a> ·
@@ -14,15 +14,21 @@
 
 # Decision Recheck
 
-**Your product changed. Which buying advice, campaign claim, and support answer should change with it?**
+**The help page is fixed. Can the buyer still afford the feature?**
 
-Decision Recheck is an open-source SaaS audit pack. It connects a person's requirements, a product's promises, and scoped task evidence to three reviewable reports. When an offer changes, an explicit recheck shows which conclusions need another look.
+Decision Recheck is an open-source tool and agent skill for reviewing SaaS offers. It compares promises with a buyer’s requirements and observed tasks, then gives the product owner, buyer and support or marketing team a report tailored to each decision.
 
-**Four optional LLM roles help prioritize the review. The application renders the exact recorded decisions and required follow-ups.** A model cannot soften a recorded failure into a readiness claim.
+In the [fictional demo](https://decision-recheck.vercel.app/#demo), CSV export moves from **$9 Starter** to **$49 Pro**. Updating the help page corrects the wording. The buyer’s **$20 monthly budget** still rules out Pro.
 
-It runs locally and produces portable HTML/JSON evidence bundles. The [real LLM validation](#real-llm-validation) records a fresh four-role baseline and recheck against public HTTPX documentation. The interactive fictional demo requires no API key or paid inference.
+```text
+$decision-recheck Compare the demo’s baseline, changed offer and corrected
+copy. What should support tell this buyer? Which requirement still fails?
+Cite the evidence for each answer.
+```
 
-**Start here:** [explore the interactive example](https://decision-recheck.vercel.app/#demo), [run it locally](#run-the-demo), or [configure a real review](docs/usage.md#connect-your-own-product).
+[Run the demo locally](#run-the-demo) without an API key or paid inference, or [connect your own product](docs/usage.md#connect-your-own-product). The local runner writes portable HTML and JSON evidence bundles.
+
+Four optional model roles prioritize the review. The application renders the recorded decisions and follow-ups, preserving failures. See the [four-role validation](#real-llm-validation) against public HTTPX documentation.
 
 <p>
   <a href="https://buymeacoffee.com/ufodia"><img src="assets/coffee-button.svg" alt="Support ufodia on Buy Me a Coffee" height="44"></a>

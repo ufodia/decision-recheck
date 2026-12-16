@@ -362,6 +362,26 @@ function wireTabs(selector, choose, field) {
 
 wireTabs('[data-snapshot]', chooseSnapshot, 'snapshot');
 wireTabs('[data-role]', chooseAudience, 'role');
+// Match copied chart links and browser history to the same recorded snapshot.
+function openPriceCase() {
+  const id = /^#snapshot-([ABC])$/.exec(location.hash)?.[1];
+  if (id && (state.snapshot !== id || state.imported)) chooseSnapshot(id);
+}
+window.addEventListener('hashchange', openPriceCase);
+for (const link of document.querySelectorAll('[data-price-case]')) {
+  link.addEventListener('click', event => {
+    // Revisiting the current fragment after a manual tab change fires no hashchange.
+    if (location.hash === link.hash && !event.ctrlKey && !event.shiftKey && !event.metaKey && !event.altKey) openPriceCase();
+  });
+}
+if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const trace = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return;
+    entry.target.classList.add('traced');
+    trace.disconnect();
+  }, { threshold: .25 });
+  trace.observe(document.querySelector('.price-chart'));
+}
 byId('explore-changed-offer').addEventListener('click', () => chooseSnapshot('B'));
 byId('retry-fixture').addEventListener('click', loadDemo);
 byId('download-bundle').addEventListener('click', () => {
@@ -434,3 +454,4 @@ async function loadDemo() {
   }
 }
 loadDemo();
+openPriceCase();

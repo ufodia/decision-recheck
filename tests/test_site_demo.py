@@ -117,6 +117,32 @@ def test_print_controls_stay_in_place_and_settings_belong_to_the_reader(demo_pag
     expect(page.locator("#report-content h3")).to_be_in_viewport()
 
 
+@pytest.mark.parametrize("demo_page", [375, 1440], indirect=True)
+def test_price_chart_opens_the_matching_evidence_without_changing_audience(demo_page):
+    page, base_url, _ = demo_page
+    page.emulate_media(reduced_motion="reduce")
+    page.goto(base_url.rstrip("/") + "/#snapshot-C")
+    expect(page.locator("#open-report")).to_have_attribute("href", "/data/C/report-owner.html")
+    page.locator("#role-buyer").click()
+    for name in ("A", "B", "C"):
+        link = page.locator(f'[data-price-case="{name}"]')
+        source = page.request.get(urljoin(base_url, f"/data/{name}/artifacts/source-pricing.json")).json()
+        minimum = source["price"] if source["features"]["csv_export"] else source["pro_price"]
+        expect(link.locator("b")).to_have_text(f"${minimum}")
+        if page.viewport_size["width"] == 375:
+            link.tap()
+        else:
+            link.focus()
+            link.press("Enter")
+        expect(page.locator(f"#snapshot-{name}")).to_have_attribute("aria-selected", "true")
+        expect(page.locator("#open-report")).to_have_attribute("href", f"/data/{name}/report-buyer.html")
+    page.locator("#snapshot-A").click()
+    page.locator('[data-price-case="C"]').click()
+    expect(page.locator("#snapshot-C")).to_have_attribute("aria-selected", "true")
+    assert page.locator(".price-chart").evaluate("e => e.getAnimations({subtree:true}).length") == 0
+    assert page.evaluate("document.documentElement.scrollWidth") == page.viewport_size["width"]
+
+
 def test_demo_snapshot_and_audience_views_use_actual_report_data(demo_page):
     page, base_url, errors = demo_page
     for snapshot in ("A", "B", "C", "footer"):

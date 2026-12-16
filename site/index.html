@@ -51,13 +51,39 @@
   </figcaption>
 </figure>
 </section>
-<div class="purpose-strip">
+<section class="purpose-strip" aria-labelledby="price-question">
   <div class="page-width">
-    <div class="example-price"><span class="label">Fictional example · CSV export</span><span class="price"><s>$9</s> → <strong>$49</strong> / month</span></div>
-    <p>The cheapest plan with CSV export is now Pro.<br>The old offer still promises it on Starter.</p>
-    <a href="#demo" aria-label="See the evidence demo"><span aria-hidden="true">↘</span></a>
+    <div class="price-brief">
+      <p class="eyebrow">Fictional example · CSV export</p>
+      <h2 id="price-question">Does <em>$20</em> still cover it?</h2>
+      <p>The old offer promises export on Starter. The export test shows it now requires Pro. Fixing the offer still leaves the buyer $29 over budget each month.</p>
+    </div>
+    <figure class="price-chart">
+      <figcaption>Cheapest plan with CSV export <span>USD / month</span></figcaption>
+      <div class="price-plot">
+        <svg viewBox="0 0 1200 140" preserveAspectRatio="none" aria-hidden="true" fill="none">
+          <defs>
+            <pattern id="overprint" width="13" height="8" patternUnits="userSpaceOnUse">
+              <path d="M0 8 13 0" stroke="#ad5332" stroke-opacity=".35" vector-effect="non-scaling-stroke"/>
+            </pattern>
+          </defs>
+          <path d="M0 100H1200" stroke="currentColor" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>
+          <g class="price-trace">
+            <path fill="url(#overprint)" d="M400 42H1000V100H400Z"/>
+            <path fill="#87a95a" fill-opacity=".26" d="M200 100H400V122H200Z"/>
+            <path d="M200 122H400V100" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/>
+            <path d="M400 100V42H1000" stroke="#943f22" stroke-width="2" vector-effect="non-scaling-stroke"/>
+          </g>
+        </svg>
+        <span class="budget-rule">$20 budget</span>
+        <span class="price-gap" aria-hidden="true">+$29</span>
+        <a href="#snapshot-A" data-price-case="A"><span class="cost"><b>$9</b> Starter</span><span class="case-link">Original offer <span aria-hidden="true">↘</span></span></a>
+        <a href="#snapshot-B" data-price-case="B"><span class="cost"><b>$49</b> Pro</span><span class="case-link">Plan changed <span aria-hidden="true">↘</span></span></a>
+        <a href="#snapshot-C" data-price-case="C"><span class="cost"><b>$49</b> Pro</span><span class="case-link">Copy repaired <span aria-hidden="true">↘</span></span></a>
+      </div>
+    </figure>
   </div>
-</div>
+</section>
 
 <section class="demo-section page-width" id="demo" tabindex="-1" aria-labelledby="demo-heading"><div class="section-heading"><div><p class="eyebrow">01 / The evidence workbench</p><h2 id="demo-heading">One product change.<br><em>Three different decisions.</em></h2></div><p>This fictional example follows a CSV export feature through a plan change and a documentation repair. Explore the captured records, then look through each audience’s lens.</p></div><div class="demo-notice"><span class="notice-dot" aria-hidden="true"></span><p><strong>Fictional fixture, not customer research.</strong> This page displays recorded example bundles. It does not browse a live product, run an AI model or predict conversions.</p></div>
 <ol class="demo-guide" aria-label="How to explore the example"><li><span>1</span><p><strong>Open “Plan changed”.</strong> The offer and help text still promise the old feature.</p></li><li><span>2</span><p><strong>Switch the audience.</strong> Check the product gate, the $20 budget or the campaign claim.</p></li><li><span>3</span><p><strong>Try “Copy repaired”.</strong> Correct marketing does not fix the buyer’s budget.</p></li></ol>
