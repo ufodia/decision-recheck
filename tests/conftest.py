@@ -7,6 +7,22 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 import pytest
 
+
+@pytest.fixture(scope="session")
+def browser_channel():
+    from playwright.sync_api import sync_playwright
+    from browser_channels import select_channel
+
+    with sync_playwright() as playwright:
+        return select_channel(playwright)
+
+
+@pytest.fixture
+def installed_browser(browser_channel, monkeypatch):
+    monkeypatch.setenv("DRC_BROWSER_CHANNEL", browser_channel)
+    return browser_channel
+
+
 @dataclass
 class LocalSources:
     responses: dict[str, tuple[int, str, bytes, dict[str, str]]] = field(default_factory=dict)

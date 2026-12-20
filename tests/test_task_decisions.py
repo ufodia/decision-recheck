@@ -3,7 +3,6 @@ from __future__ import annotations
 from decision_recheck.engine import run_case
 from helpers import brief_for
 from test_saas_scenarios import buyer_fit
-from test_browser_boundaries import installed_browser
 
 
 def task_brief(server):

@@ -1,0 +1,19 @@
+{
+  "name": "decision-recheck",
+  "description": "Evidence-backed SaaS promise audits for product owners, buyers, and marketing teams.",
+  "author": {
+    "name": "ufodia",
+    "url": "https://github.com/ufodia"
+  },
+  "homepage": "https://decision-recheck.vercel.app",
+  "repository": "https://github.com/ufodia/decision-recheck",
+  "license": "MIT",
+  "keywords": [
+    "agent-skills",
+    "saas",
+    "product-audit",
+    "pricing",
+    "evidence",
+    "playwright"
+  ]
+}

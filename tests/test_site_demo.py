@@ -10,11 +10,17 @@ from playwright.sync_api import expect, sync_playwright
 
 
 @pytest.fixture
-def demo_page(request):
+def demo_target(request):
     base_url = os.environ.get("DRC_DEMO_URL")
     if not base_url: pytest.skip("Set DRC_DEMO_URL to test the served static demo")
+    # An unconfigured optional demo must not launch a browser.
+    return base_url, request.getfixturevalue("installed_browser")
+
+
+@pytest.fixture
+def demo_page(request, demo_target):
+    base_url, channel = demo_target
     with sync_playwright() as p:
-        channel = os.environ.get("DRC_BROWSER_CHANNEL", "chromium")
         browser = p.chromium.launch(channel=channel, headless=True)
         width = getattr(request, "param", None)
         options = {}
@@ -303,13 +309,11 @@ def test_invalid_and_oversized_import_preserve_working_fixture(demo_page):
 
 
 @pytest.fixture
-def unloaded_demo_page():
+def unloaded_demo_page(demo_target):
     """Own a browser before navigation so initial network failures can be tested."""
-    base_url = os.environ.get("DRC_DEMO_URL")
-    if not base_url:
-        pytest.skip("Set DRC_DEMO_URL to test the served static demo")
+    base_url, channel = demo_target
     with sync_playwright() as p:
-        browser = p.chromium.launch(channel=os.environ.get("DRC_BROWSER_CHANNEL", "chromium"), headless=True)
+        browser = p.chromium.launch(channel=channel, headless=True)
         page = browser.new_page(accept_downloads=True)
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))

@@ -3,7 +3,6 @@ from __future__ import annotations
 from copy import deepcopy
 from decision_recheck import engine
 from decision_recheck.demo import example_brief
-from test_browser_boundaries import installed_browser
 from test_task_decisions import task_brief
 
 

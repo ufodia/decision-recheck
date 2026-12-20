@@ -3,7 +3,6 @@ from decision_recheck import browser as browser_module
 from decision_recheck.engine import run_case
 from decision_recheck.freshness import FreshnessSession
 from decision_recheck.validate import validate_bundle
-from test_browser_boundaries import installed_browser
 
 
 def source_html(value='Alpha'):

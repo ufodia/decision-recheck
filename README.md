@@ -186,6 +186,17 @@ uv run decision-recheck recheck --baseline runs/baseline --brief brief.json --ou
 
 See [usage and setup](docs/usage.md) for the case contract and operating limits. All output paths are local. Keep private runs outside version control.
 
+**Claude Code plugin**
+
+~~~text
+/plugin marketplace add ufodia/decision-recheck
+/plugin install decision-recheck@decision-recheck
+~~~
+
+Invoke `/decision-recheck:decision-recheck`. Choose one Claude Code installation method to avoid loading duplicate copies. Keep the separate runner checkout and its locked dependencies. Use a clean checkout for local plugin tests so case files and virtual environments stay out of the plugin cache.
+
+To [update the plugin](https://code.claude.com/docs/en/plugins/install), run `claude plugin update decision-recheck@decision-recheck` in your terminal, then `/reload-plugins` in the session. This repository uses the Git revision as the plugin version. Claude Code may warn about the omitted version during validation.
+
 ## What makes the evidence useful
 
 - **Scoped:** plan, locale, currency, billing period, capture time, and method travel with a finding.

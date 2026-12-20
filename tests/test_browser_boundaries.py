@@ -1,23 +1,10 @@
 """Small real-browser suite for task boundaries; no personal browser profiles."""
 from __future__ import annotations
-from pathlib import Path
 import pytest
 from decision_recheck import browser as browser_module
 from decision_recheck.models import load_brief
 from decision_recheck.policy import Budget
 from test_saas_scenarios import brief_for
-
-
-@pytest.fixture
-def installed_browser(monkeypatch):
-    from playwright.sync_api import sync_playwright
-    with sync_playwright() as p:
-        bundled = Path(p.chromium.executable_path)
-    if bundled.exists(): return
-    candidates = [Path("C:/Program Files/Google/Chrome/Application/chrome.exe"), Path("C:/Program Files (x86)/Google/Chrome/Application/chrome.exe"), Path("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe")]
-    executable = next((p for p in candidates if p.exists()), None)
-    if executable is None: pytest.skip("No installed browser available; run playwright install chromium for this suite")
-    monkeypatch.setattr(browser_module, "_launch", lambda p, **kwargs: p.chromium.launch(headless=True, executable_path=str(executable), timeout=kwargs.get("timeout_ms", 30000)))
 
 
 def browser_brief(server):
@@ -27,20 +14,24 @@ def browser_brief(server):
 
 
 def attempt(server, tmp_path, brief, steps, *, path="/task", task_id="attempt"):
-    return browser_module.run_task({"id": task_id, "title": "Synthetic task", "url": server.base_url + path, "steps": steps}, brief, Budget(brief["limits"]), tmp_path)
+    result, artifacts = browser_module.run_task({"id": task_id, "title": "Synthetic task", "url": server.base_url + path, "steps": steps}, brief, Budget(brief["limits"]), tmp_path)
+    # A launch failure is also reported as blocked. Require evidence of navigation.
+    assert ("GET", path) in server.requests, result
+    return result, artifacts
 
 
 def test_404_task_page_cannot_be_reported_as_passed(tmp_path, local_sources, installed_browser):
     local_sources.html("/task", "<h1>Not found</h1>", status=404)
     result, artifacts = attempt(local_sources, tmp_path, browser_brief(local_sources), [{"action": "read", "selector": "body"}])
-    assert result["execution"] in {"blocked", "interrupted", "not_tested"}
-    assert result["execution"] != "passed"
+    assert result["execution"] == "blocked", result
+    assert result["error_type"] == "PolicyError"
 
 
 def test_missing_selector_is_incomplete_not_a_product_failure(tmp_path, local_sources, installed_browser):
     local_sources.html("/task", "<h1>Sign in is required for this view</h1>")
     result, artifacts = attempt(local_sources, tmp_path, browser_brief(local_sources), [{"action": "assert_text", "selector": "#missing", "value": "CSV export"}])
     assert result["execution"] == "blocked"
+    assert result["error_type"] == "TimeoutError"
     assert artifacts, "Incomplete attempts still need an event record"
 
 
@@ -67,13 +58,14 @@ def test_click_cannot_send_a_message_without_test_write_permission(tmp_path, loc
     brief["permissions"]["allowed_actions"].append("click")
     result, _ = attempt(local_sources, tmp_path, brief, [{"action": "click", "selector": "#send"}])
     assert result["execution"] == "blocked"
+    assert result["error_type"] == "PolicyError"
     assert not any(method == "POST" for method, _path in local_sources.requests)
 
 @pytest.mark.parametrize("steps", [[], [{"action": "read", "selector": "body"}]])
 def test_task_without_assertion_does_not_claim_a_verified_pass(tmp_path, local_sources, installed_browser, steps):
     local_sources.html("/task", "<h1>A page loaded, but no success condition was declared</h1>")
     result, _ = attempt(local_sources, tmp_path, browser_brief(local_sources), steps)
-    assert result["execution"] != "passed"
+    assert result["execution"] == "not_tested", result
 
 
 def test_empty_text_assertion_cannot_claim_a_pass(tmp_path, local_sources, installed_browser):
@@ -89,7 +81,8 @@ def test_password_target_is_checked_from_dom_after_navigation_actions(tmp_path, 
     brief["permissions"].update({"allow_test_writes": True, "allowed_actions": ["read", "assert_text", "click", "fill"]})
     result, _ = attempt(local_sources, tmp_path, brief, [{"action": "click", "selector": "#reveal"}, {"action": "fill", "selector": "#field", "value": "synthetic-not-a-real-credential"}])
     assert result["execution"] == "blocked"
-    assert not any(step.get("action") == "fill" for step in result["steps"])
+    assert result["error_type"] == "PolicyError"
+    assert [step["action"] for step in result["steps"]] == ["click"]
 
 
 def test_websocket_cannot_bypass_read_only_host_allowlist(tmp_path, local_sources, installed_browser):

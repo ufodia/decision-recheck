@@ -1,7 +1,7 @@
 """Real-browser assertions wait for delayed content without inventing a pass."""
 from decision_recheck import browser as browser_module
 from decision_recheck.policy import Budget
-from test_browser_boundaries import installed_browser, browser_brief, attempt
+from test_browser_boundaries import browser_brief, attempt
 
 
 def test_assert_text_waits_for_delayed_literal_content(tmp_path, local_sources, installed_browser):

@@ -6,6 +6,8 @@ Install Python 3.12 and uv, clone this repository, and run `uv sync --locked`. F
 
 You may explicitly select an already installed Chrome or Edge with `DRC_BROWSER_CHANNEL=chrome` or `DRC_BROWSER_CHANNEL=msedge`. There is no silent fallback. Every task still uses a separate temporary browser context, without attaching to your signed-in browser. Windows verification for this release uses the installed Chrome channel.
 
+The test suite checks the selected browser once per session by opening a temporary page. When `DRC_BROWSER_CHANNEL` is unset, the runner and demo tests try `chromium`, `chrome`, then `msedge`, and warn if they switch channels. If all three are missing, browser tests skip. If any probe failed for another reason and none succeeded, setup fails. Setting the variable requires that exact channel to work. The CLI always uses the selected channel or its default, `chromium`.
+
 On a machine using an organization-managed certificate chain, preserve TLS verification and use the documented system CA support in the installed Node runtime if needed. Never disable certificate verification to download a browser.
 
 With the skill installed in a separate case workspace, point uv at the runner checkout without changing directories. Use `uv sync --locked --project "<runner-checkout>"` once, then `uv run --locked --project "<runner-checkout>" decision-recheck --help`. Paths supplied to the runner resolve from the case workspace. The model-free demo requires no browser or provider configuration.
@@ -87,6 +89,7 @@ Text assertions allow up to five seconds, bounded by the remaining run deadline,
 | --- | --- |
 | Existing output directory or report is refused | Choose a new output path. Preserve the old evidence for comparison. |
 | Browser executable is missing | Install bundled Chromium, or explicitly set `DRC_BROWSER_CHANNEL` to the installed `chrome` or `msedge` channel. |
+| A task is blocked with `TargetClosedError` | The page, context or browser closed during startup or a later action. Inspect the recorded steps before drawing conclusions. If startup repeatedly fails, check the selected browser installation or retry with `DRC_BROWSER_CHANNEL` set to another installed channel. |
 | Source or task is blocked | Inspect the brief's exact host/action scope, page access, selectors and browser setup. A blocked attempt does not prove that the product lacks the feature. |
 | Budget fit is inconclusive | Check the selected source field, numeric type, currency and billing period before changing the requirement. |
 | Corrected copy but buyer fit still fails | The marketing statement and the buyer's requirements are separate decisions; fixing a promise does not change the price or entitlement. |

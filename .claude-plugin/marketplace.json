@@ -1,0 +1,15 @@
+{
+  "name": "decision-recheck",
+  "description": "Install the decision-recheck skill as a Claude Code plugin.",
+  "owner": {
+    "name": "ufodia",
+    "url": "https://github.com/ufodia"
+  },
+  "plugins": [
+    {
+      "name": "decision-recheck",
+      "source": "./",
+      "description": "Evidence-backed SaaS promise audits for product owners, buyers, and marketing teams."
+    }
+  ]
+}
