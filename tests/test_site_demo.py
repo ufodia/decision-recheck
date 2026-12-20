@@ -40,6 +40,25 @@ def demo_page(request, demo_target):
         assert errors == [], errors
 
 
+@pytest.mark.parametrize("demo_page", [360, 1280], indirect=True)
+def test_plugin_setup_retains_runner_and_reveals_commands(demo_page):
+    page, _, _ = demo_page
+    card = page.locator("#get-started .terminal-card")
+    expect(card.locator(":scope > pre")).to_contain_text("uv sync --locked")
+    toggle = card.locator("summary")
+    commands = card.locator("details pre")
+    expect(commands).to_be_hidden()
+    toggle.focus()
+    toggle.press("Enter")
+    expect(commands).to_be_visible()
+    expect(commands).to_contain_text("/plugin marketplace add ufodia/decision-recheck")
+    expect(commands).to_contain_text("/plugin install decision-recheck@decision-recheck")
+    expect(card.locator("details")).to_contain_text("/decision-recheck:decision-recheck")
+    assert commands.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    toggle.press("Space")
+    expect(commands).to_be_hidden()
+
+
 @pytest.mark.parametrize("demo_page", [390], indirect=True)
 def test_print_studio_touch_playback_and_export_selected_frame(demo_page):
     page, _, _ = demo_page

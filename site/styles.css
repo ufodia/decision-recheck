@@ -340,6 +340,11 @@ h2 { font: normal clamp(35px, 3.35vw, 45px)/1.12 var(--serif); letter-spacing: -
 .terminal-top { display: flex; align-items: center; justify-content: space-between; font: 8px var(--mono); letter-spacing: 1px; color: #b5cbb1; }
 .terminal-top span:first-child { letter-spacing: 4px; color: #74936d; }
 .terminal-card pre { font: 11px/2 var(--mono); overflow: auto; margin: 27px 0 22px; color: var(--citrus); }
+.plugin-setup { margin-top: 18px; border-top: 1px solid #496650; }
+.plugin-setup summary { padding: 15px 0 4px; min-height: 44px; color: var(--citrus); font: 600 14px/1.5 var(--sans); cursor: pointer; }
+.plugin-setup summary:focus-visible { outline: 2px solid var(--citrus); outline-offset: 3px; }
+.terminal-card .plugin-setup p { border: 0; font-size: 13px; padding-top: 10px; overflow-wrap: anywhere; }
+.plugin-setup pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 14px 0 6px; }
 .terminal-card p { font-size: 10px; line-height: 1.8; color: #bed0bb; border-top: 1px solid #496650; padding-top: 16px; }
 .support-section { background: #e9efdb; display: flex; align-items: center; justify-content: space-between; gap: 70px; padding-top: 42px; padding-bottom: 42px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .support-section .eyebrow { font-size: 9px; }

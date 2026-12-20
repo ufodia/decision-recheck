@@ -27,7 +27,7 @@ Use each key only once per object in a JSON brief. The runner rejects repeated k
 
 ## Run and inspect
 
-Execute `decision-recheck run --brief brief.json --output runs/baseline` in a new or empty output directory. The default run makes no model calls. Use `--live-model` only when provider use and sending scoped evidence are authorized. Read `docs/model-and-privacy.md` for the inputs sent and how to configure the provider. Stop the affected work at authentication, CAPTCHA, unauthorized actions, or exhausted limits and retain the partial result.
+Execute `decision-recheck run --brief brief.json --output runs/baseline` in a new or empty output directory. The default run makes no model calls. Use `--live-model` only when provider use and sending scoped evidence are authorized. Read `docs/model-and-privacy.md` in the runner checkout or the [model and privacy guide](https://github.com/ufodia/decision-recheck/blob/main/docs/model-and-privacy.md) for the inputs sent and how to configure the provider. Stop the affected work at authentication, CAPTCHA, unauthorized actions, or exhausted limits and retain the partial result.
 
 Validate with `decision-recheck validate --bundle runs/baseline`. Check the run status and warnings even after a successful exit, then inspect the cited artifact and decision or task result for each material claim. Bundle validation establishes stored evidence structure and integrity. Preserve the separate execution, support, freshness, fit, and review states. Report a blocked task as an unresolved observation.
 
