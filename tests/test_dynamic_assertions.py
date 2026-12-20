@@ -1,4 +1,6 @@
 """Real-browser assertions wait for delayed content without inventing a pass."""
+import time
+
 from decision_recheck import browser as browser_module
 from decision_recheck.policy import Budget
 from test_browser_boundaries import browser_brief, attempt
@@ -27,7 +29,18 @@ def test_disappearing_assertion_target_is_incomplete(tmp_path, local_sources, in
 def test_run_deadline_during_assertion_is_incomplete(tmp_path, local_sources, installed_browser):
     local_sources.html('/task', '<div id="result">Loading</div>')
     brief = browser_brief(local_sources)
-    budget = Budget({**brief['limits'], 'timeout_seconds': 2})
+
+    class AssertionBudget(Budget):
+        def consume_action(self):
+            super().consume_action()
+            if self.browser_actions == 2:
+                # Leave one second of the real run budget at the assertion.
+                # A slow browser launch must not exhaust it before navigation.
+                self.limits["timeout_seconds"] = time.monotonic() - self.started + 1
+
+    budget = AssertionBudget(brief["limits"])
     result, _ = browser_module.run_task({'id':'deadline','url':local_sources.base_url+'/task','steps':[{'action':'assert_text','selector':'#result','value':'Capability completed'}]}, brief, budget, tmp_path)
+    assert ("GET", "/task") in local_sources.requests
+    assert budget.browser_actions == 2
     assert result['execution'] == 'blocked', result
-    assert result['error_type'] == 'BudgetExceeded'
+    assert result['error_type'] == 'BudgetExceeded', result
