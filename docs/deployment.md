@@ -29,7 +29,7 @@ Check the served `/print-studio.js` and `/assets/orbit.svg` against the release 
 
 ## Search configuration
 
-The homepage has a self-referencing production canonical and absolute social-preview URLs. The sitemap contains only the public homepage; update `lastmod` when that page has a meaningful content change.
+The homepage has a self-referencing production canonical and absolute social-preview URLs. The sitemap contains the English homepage and the Turkish page at `/tr/`; update `lastmod` when a page has a meaningful content change.
 
 `robots.txt` permits the homepage and rendering resources. It excludes the raw `/data/` fixture/report area while explicitly allowing `/data/demo.json`, which the workbench needs. These crawler rules do not restrict human access or guarantee deindexing of a linked URL.
 

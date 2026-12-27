@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a Turkish demo page at `/tr/`. Quoted source text stays in the language it was recorded in.
+- Link the demo back to the Selimoglu studio and keep one support link, in the footer.
 - Enforce ID-only model review selections with exact recorded fits, mandatory decision coverage and behavior-verification preconditions.
 - Rebuild commentary at validation and render boundaries; reject stale or tampered selections and exclude legacy free prose without rewriting original JSON.
 - Add a reproducible, read-only review of official HTTPX documentation using fresh four-role provider responses.

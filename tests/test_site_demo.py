@@ -3,6 +3,7 @@ from __future__ import annotations
 from copy import deepcopy
 import json
 import os
+import re
 from urllib.parse import urljoin
 from xml.etree import ElementTree
 import pytest
@@ -569,3 +570,46 @@ def test_recheck_that_changed_ninth_dependency_displays_the_task(unloaded_demo_p
     expect(change_note).to_contain_text("attempt:export")
     for entry in unchanged:
         expect(change_note).to_contain_text(entry["source_id"])
+
+
+@pytest.mark.parametrize("demo_page", [320, 1440], indirect=True)
+def test_turkish_page_translates_every_recorded_sentence(demo_page):
+    page, base_url, _ = demo_page
+    page.get_by_role("link", name="Türkçe").click()
+    expect(page).to_have_url(base_url.rstrip("/") + "/tr/")
+    expect(page.locator("html")).to_have_attribute("lang", "tr")
+    expect(page.locator("#download-bundle")).to_be_enabled()
+    catalog = page.request.get(base_url.rstrip("/") + "/data/demo.json").json()
+    sentences = set()
+    for snapshot in catalog["snapshots"]:
+        bundle = snapshot["bundle"]
+        sentences.update(bundle["warnings"])
+        for record in bundle["tasks"] + bundle["findings"] + bundle["decisions"]:
+            sentences.update(record.get(key) for key in ("title", "summary", "suggestion", "next_step"))
+    sentences = sorted(filter(None, sentences))
+    assert page.evaluate("list => list.filter(text => recordedExample(text) === text)", sentences) == []
+    for snapshot in ("Paket değişti", "Metin düzeltildi", "Alt bilgi denemesi", "İlk teklif"):
+        page.get_by_role("tab", name=snapshot).click()
+        for role in ("Alıcı / kullanıcı", "Pazarlama / destek", "Ürün sahibi"):
+            page.get_by_role("tab", name=role).click()
+            shown = page.locator("#report-content").inner_text()
+            assert [text for text in sentences if text in shown] == []
+            # Quoted source text stays in the language it was recorded in.
+            own = re.sub(r"“[^”]*”", "", shown)
+            assert not re.search(r"\b(the|was|requirement|decision|meets|fails)\b", own, re.I), own
+    assert page.evaluate("document.documentElement.scrollWidth") == page.viewport_size["width"]
+
+
+@pytest.mark.parametrize("demo_page", [1280], indirect=True)
+def test_turkish_page_leaves_an_imported_bundle_as_written(demo_page):
+    page, base_url, _ = demo_page
+    page.goto(base_url.rstrip("/") + "/tr/")
+    expect(page.locator("#download-bundle")).to_be_enabled()
+    catalog = page.request.get(base_url.rstrip("/") + "/data/demo.json").json()
+    bundle = deepcopy(catalog["snapshots"][1]["bundle"])
+    _select_bundle(page, bundle)
+    expect(page.locator("#evidence-mode")).to_have_text("İçe aktarılan kayıt")
+    title = next(item["title"] for item in bundle["decisions"] if item["audience"] == "owner")
+    expect(page.locator("#report-content h3")).to_have_text(title)
+    page.locator("#bundle-file").set_input_files({"name": "x.json", "mimeType": "application/json", "buffer": b"{"})
+    expect(page.locator("#import-feedback")).to_have_text("Paket açılamadı. Dosya geçerli bir JSON değil.")

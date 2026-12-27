@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://decision-recheck.vercel.app/#demo">Live demo</a> ·
+  <a href="https://decision-recheck.vercel.app/tr/" lang="tr">Türkçe demo</a> ·
   <a href="#run-the-demo">Quick start</a> ·
   <a href="https://github.com/ufodia/decision-recheck/actions">Checks</a> ·
   <a href="#four-model-roles-one-decision-contract">Four roles</a> ·

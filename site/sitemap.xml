@@ -2,6 +2,10 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://decision-recheck.vercel.app/</loc>
-    <lastmod>2026-12-20</lastmod>
+    <lastmod>2026-12-27</lastmod>
+  </url>
+  <url>
+    <loc>https://decision-recheck.vercel.app/tr/</loc>
+    <lastmod>2026-12-27</lastmod>
   </url>
 </urlset>

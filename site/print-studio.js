@@ -111,7 +111,7 @@
   function seek(degrees) {
     current.draw(degrees);
     phase.value = degrees;
-    phase.setAttribute('aria-valuetext', degrees + ' degrees');
+    phase.setAttribute('aria-valuetext', say(degrees + ' degrees', degrees + ' derece'));
     angle.textContent = String(degrees).padStart(3, '0') + '°';
   }
 
@@ -119,7 +119,7 @@
     if (frame !== null) cancelAnimationFrame(frame);
     frame = null;
     play.classList.toggle('playing', playing);
-    play.title = playing ? 'Pause animation' : 'Play animation';
+    play.title = playing ? say('Pause animation', 'Animasyonu durdurun') : say('Play animation', 'Animasyonu oynatın');
     play.setAttribute('aria-label', play.title);
     if (!playing) return;
     // One revolution in 12 seconds. Skip duplicate frames on high-refresh screens.
@@ -135,8 +135,8 @@
 
   function redraw(entering = false) {
     toggle(false);
-    error.textContent = !seedInput.validity.valid ? 'Enter a whole seed from 0 to 9999.'
-      : !densityInput.validity.valid ? 'Enter a whole line count from 24 to 144.' : '';
+    error.textContent = !seedInput.validity.valid ? say('Enter a whole seed from 0 to 9999.', 'Tohum için 0 ile 9999 arasında bir tam sayı girin.')
+      : !densityInput.validity.valid ? say('Enter a whole line count from 24 to 144.', 'Çizgi için 24 ile 144 arasında bir tam sayı girin.') : '';
     if (error.textContent) return;
     current = plate(edition);
     seek(phase.valueAsNumber);
@@ -157,7 +157,7 @@
     ink.selectedIndex = recipe.ink ?? 0;
     redraw(true);
     document.getElementById('print-title').textContent = edition.name;
-    document.getElementById('print-report').textContent = `View ${edition.reader} report ↓`;
+    document.getElementById('print-report').textContent = say(`View ${edition.reader} report ↓`, `${{ product: 'Ürün', buyer: 'Alıcı', marketing: 'Pazarlama' }[edition.reader]} raporunu görün ↓`);
     for (const button of studio.querySelectorAll('[data-edition]')) {
       button.setAttribute('aria-pressed', String(button.dataset.edition === audience));
     }
