@@ -3,8 +3,8 @@
 </p>
 
 <p align="center">
-  <a href="https://decision-recheck.vercel.app/#demo">Live demo</a> ·
-  <a href="https://decision-recheck.vercel.app/tr/" lang="tr">Türkçe demo</a> ·
+  <a href="https://decision-recheck.selimoglu.org/#demo">Live demo</a> ·
+  <a href="https://decision-recheck.selimoglu.org/tr/" lang="tr">Türkçe demo</a> ·
   <a href="#run-the-demo">Quick start</a> ·
   <a href="https://github.com/ufodia/decision-recheck/actions">Checks</a> ·
   <a href="#four-model-roles-one-decision-contract">Four roles</a> ·
@@ -19,7 +19,7 @@
 
 Decision Recheck is an open-source tool and agent skill for reviewing SaaS offers. It compares promises with a buyer’s requirements and observed tasks, then gives the product owner, buyer and support or marketing team a report tailored to each decision.
 
-In the [fictional demo](https://decision-recheck.vercel.app/#demo), CSV export moves from **$9 Starter** to **$49 Pro**. Updating the help page corrects the wording. The buyer’s **$20 monthly budget** still rules out Pro.
+In the [fictional demo](https://decision-recheck.selimoglu.org/#demo), CSV export moves from **$9 Starter** to **$49 Pro**. Updating the help page corrects the wording. The buyer’s **$20 monthly budget** still rules out Pro.
 
 ```text
 $decision-recheck Compare the demo’s baseline, changed offer and corrected
@@ -229,11 +229,11 @@ To check an actual deployed website with optional model review, follow the [boun
 
 The [earlier HTTPX review](docs/httpx-live-validation-2026-11-15.md) preserves the free-form recommendation problems that motivated the current contract. Its prose limitations are historical context; the [current live validation](docs/commentary-live-validation-2026-11-15.md) verifies the enforced report boundary.
 
-The [live demo](https://decision-recheck.vercel.app/) is hosted on Vercel. See [deployment and recovery](docs/deployment.md) for the static hosting configuration and verification steps.
+The [live demo](https://decision-recheck.selimoglu.org/) is hosted on Vercel. See [deployment and recovery](docs/deployment.md) for the static hosting configuration and verification steps.
 
 ### Explore the three readers
 
-Choose **Product**, **Buyer** or **Marketing** in [Print Studio](https://decision-recheck.vercel.app/#print-studio). Each illustration follows the selected report audience in both directions. **Explore a changed offer** loads snapshot B for that reader. **View report** jumps to the current selection without changing the snapshot.
+Choose **Product**, **Buyer** or **Marketing** in [Print Studio](https://decision-recheck.selimoglu.org/#print-studio). Each illustration follows the selected report audience in both directions. **Explore a changed offer** loads snapshot B for that reader. **View report** jumps to the current selection without changing the snapshot.
 
 Play or scrub the loop, then use **Adjust print** to change ink, seed and line count. **Save SVG** pauses playback and saves that frame with its drawing settings. The illustration identifies the reader. It contains no evidence, verdict or imported file contents. The settings live only in the current page.
 

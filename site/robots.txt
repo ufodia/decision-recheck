@@ -3,4 +3,4 @@ Allow: /
 Disallow: /data/
 Allow: /data/demo.json
 
-Sitemap: https://decision-recheck.vercel.app/sitemap.xml
+Sitemap: https://decision-recheck.selimoglu.org/sitemap.xml

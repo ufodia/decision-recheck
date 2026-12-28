@@ -1,6 +1,6 @@
 # Deployment and recovery
 
-Production demo: <https://decision-recheck.vercel.app/>
+Production demo: <https://decision-recheck.selimoglu.org/>
 
 ## Hosting contract
 
