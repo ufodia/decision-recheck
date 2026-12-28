@@ -2,7 +2,7 @@
 
 This walkthrough reviews the deployed Decision Recheck website itself: its public scope statements, installation instructions, rendered demo and robots file. The site is real; the SaaS records displayed inside its demo are fictional and are not treated as real vendor evidence.
 
-The checked-in [brief](../examples/public-site-live.json) permits only reads and text assertions on `decision-recheck.vercel.app`. It does not attach to a signed-in browser, submit forms, purchase anything, or send messages. A text assertion confirms the observed text within the recorded attempt, not a general guarantee about the product.
+The checked-in [brief](../examples/public-site-live.json) permits only reads and text assertions on `decision-recheck.selimoglu.org`. It does not attach to a signed-in browser, submit forms, purchase anything, or send messages. A text assertion confirms the observed text within the recorded attempt, not a general guarantee about the product.
 
 ## Configure the model privately
 

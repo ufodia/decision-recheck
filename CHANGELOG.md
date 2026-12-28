@@ -23,6 +23,8 @@
 - Recover the demo after a catalog failure without losing imported review metadata.
 - Improve onboarding, mobile readability, evidence downloads, and the changed-offer entry point.
 - Add reproducible English launch artwork and support materials.
+- Give search engines and link previews an accurate title, description and share image, describe the tool in structured data, and link the page to its guide on selimoglu.org.
+- Send visitors from the old vercel.app address to the selimoglu.org one.
 
 ## 0.1.0 — 2026-11-15
 

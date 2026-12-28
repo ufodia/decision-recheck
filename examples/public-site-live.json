@@ -12,7 +12,7 @@
   },
   "permissions": {
     "allowed_hosts": [
-      "decision-recheck.vercel.app"
+      "decision-recheck.selimoglu.org"
     ],
     "allow_private_network": false,
     "allow_test_writes": false,
@@ -32,7 +32,7 @@
     {
       "id": "landing",
       "kind": "product",
-      "url": "https://decision-recheck.vercel.app/",
+      "url": "https://decision-recheck.selimoglu.org/",
       "format": "html",
       "fields": {
         "demo_claim": ".hero-note",
@@ -44,7 +44,7 @@
     {
       "id": "robots",
       "kind": "public_configuration",
-      "url": "https://decision-recheck.vercel.app/robots.txt",
+      "url": "https://decision-recheck.selimoglu.org/robots.txt",
       "format": "text",
       "fields": {
         "text": "$"
@@ -95,7 +95,7 @@
       "source_id": "robots",
       "field": "text",
       "operator": "contains",
-      "expected": "Sitemap: https://decision-recheck.vercel.app/sitemap.xml",
+      "expected": "Sitemap: https://decision-recheck.selimoglu.org/sitemap.xml",
       "hard": false
     }
   ],
@@ -105,7 +105,7 @@
       "id": "read-demo-boundary",
       "title": "Verify the public demo scope and key-free claim",
       "method": "browser",
-      "url": "https://decision-recheck.vercel.app/",
+      "url": "https://decision-recheck.selimoglu.org/",
       "depends_on": [
         "landing"
       ],
